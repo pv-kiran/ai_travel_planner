@@ -1,0 +1,42 @@
+# Travel Planner: Google ADK (TypeScript)
+
+Phase 1 is a learning project with one conversational travel assistant.
+
+## Requirements
+
+- Node.js 24.13 or newer
+- npm 11.8 or newer
+- A Google AI Studio API key
+
+This project follows the official TypeScript quickstart requirements: Node.js 24.13 or newer and npm 11.8 or newer. Phase 1 was verified with Node.js 24.13.0 and npm 11.8.0. The official repository README lists a lower Node minimum (20.19), but the quickstart requirement is the project target.
+
+## Setup
+
+```powershell
+npm install
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Put your Google AI Studio key in `.env` as `GOOGLE_GENAI_API_KEY`. Keep `.env` private; it is ignored by Git.
+
+## Run
+
+```powershell
+npm run typecheck
+npm run dev
+```
+
+Open `http://localhost:8000`, choose `travel_assistant`, and send a trip request. In the UI, use the session controls to select a conversation and inspect its event history to see the user message and agent response. Session state and event history are available in the UI's session inspection area. For terminal chat, run `npm run chat`.
+
+For source control, `.adk/` is ignored because the Dev UI stores local session data there.
+
+## Learning notes
+
+See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/steps.md), [architecture](docs/architecture.md), [experiments](docs/experiments.md), and [interview questions](docs/interview-questions.md).
+
+## Official references
+
+- [ADK TypeScript quickstart](https://google.github.io/adk-docs/get-started/typescript/)
+- [Google ADK for TypeScript repository](https://github.com/google/adk-js)
+- [ADK sessions](https://google.github.io/adk-docs/sessions/)
+- [ADK event loop](https://google.github.io/adk-docs/runtime/event-loop/)

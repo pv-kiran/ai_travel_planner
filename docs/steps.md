@@ -1,0 +1,30 @@
+# Phase 1 implementation steps
+
+1. **Initialized TypeScript and ESM** — `package.json` marks the project as an ES module and defines typecheck and ADK commands. `tsconfig.json` enables strict type checking.
+2. **Added ADK dependencies** — `@google/adk` provides the agent API. `@google/adk-devtools` provides the CLI and Dev UI. Zod v4 is compatible with this ADK release and is present for future schema use, but no tool uses it yet.
+3. **Kept credentials out of code** — `.env.example` documents `GOOGLE_GENAI_API_KEY`; `.gitignore` excludes `.env`.
+4. **Defined the first agent** — `agent.ts` exports `rootAgent`, a `LlmAgent` with a supported Gemini model and travel conversation instructions.
+5. **Added project learning notes** — `docs/` explains only the agent, model, sessions, events, Runner, and setup covered in Phase 1.
+
+## Phase 1 verification
+
+- The user verified the first Gemini response: the agent introduced itself as a travel assistant and acknowledged its limitations.
+- In this review, `npm run typecheck` passed and `npm ls --depth=0` reported a consistent installed dependency tree.
+- Resolved top-level versions: ADK and DevTools 2.6.0, Zod 4.6.7, TypeScript 5.9.3, and Node types 22.20.8.
+- The user verified the ADK Dev UI works. In this review, port 8000 was occupied; the CLI started on port 8001, but a separate process could not reach its HTTP endpoint in this environment.
+- The initial setup environment had Node.js 23.9/npm 10.9 and npm cache-only access. The user reports moving to Node.js 24.13/npm 11.8 and successfully installing dependencies.
+
+## Files and purpose
+
+- `agent.ts` defines the single `LlmAgent` and exports `rootAgent` for ADK discovery.
+- `package.json` and `package-lock.json` define and lock dependencies and provide `dev`, `chat`, and `typecheck` scripts.
+- `tsconfig.json` configures strict TypeScript checking with Node ESM resolution.
+- `.env.example` documents the API key variable; `.gitignore` excludes `.env`, `node_modules/`, and local `.adk/` session data.
+- `README.md` explains requirements, setup, and running the UI or terminal chat.
+- `AGENTS.md` records learning/project constraints and Git workflow instructions.
+
+The official TypeScript quickstart uses `agent.ts` with an exported `rootAgent`; the DevTools CLI discovers that agent from the project directory. Its standard web command is `adk web`. This project invokes the same local CLI with `adk web agent.ts` so the entry file is explicit.
+
+The official TypeScript quickstart currently requests Node.js 24.13+ and npm 11.8+. The repository README states a lower Node minimum of 20.19, so this project follows the stricter quickstart requirement. The official `google/adk-js` release page lists v2.6.0 as the current stable release checked for this phase. The repository documents Zod v3 and v4 support and currently declares Zod `^4.6.7`.
+
+The TypeScript agent API used here is `new LlmAgent({ name, description, model, instruction })`. At runtime, ADK's Runner accepts user messages and yields Events; Session services keep conversation state and event history. We do not construct a Runner directly in Phase 1 because the DevTools CLI does that.

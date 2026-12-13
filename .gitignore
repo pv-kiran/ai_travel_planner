@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+out/
+.adk/
+.env
+.env.*
+!.env.example
+logs/
+*.log

@@ -1,0 +1,24 @@
+# Experiments and observations
+
+## Verified Phase 1 baseline
+
+- **Agent response (user verified):** The first response introduced the agent as a travel assistant and acknowledged its limitations.
+- **Behavior (user verified):** The response followed the agent's travel assistant role and did not claim live travel lookup or booking.
+- **TypeScript compilation (review run):** `npm run typecheck` completed successfully.
+- **Dependencies (review run):** `npm ls --depth=0` completed successfully. Resolved versions: `@google/adk` 2.6.0, `@google/adk-devtools` 2.6.0, Zod 4.6.7, TypeScript 5.9.3, and `@types/node` 22.20.8.
+- **Dev UI (user verified):** The user reports that the UI starts and works. During this review, starting on the default port 8000 failed because that port was occupied; the ADK server did start on alternate port 8001. Requests from a separate validation process could not reach it, so this review did not independently confirm browser access or agent discovery.
+- **Credentials (review run):** `.env` contains a non-empty `GOOGLE_GENAI_API_KEY`; its value was not displayed or copied. `.env` and `node_modules/` are excluded from Git.
+
+## Setup issues and resolution
+
+- The first setup attempt used Node.js 23.9 and npm 10.9, below the TypeScript quickstart's requested Node.js 24.13 and npm 11.8. The user reports setup was completed successfully with Node.js 24.13 and npm 11.8.
+- The first dependency lookup in the restricted environment failed because npm was cache-only and the dependencies were not cached. The user reports a later dependency installation succeeded.
+- Review found `.env.example` was empty; it now contains a placeholder key line. The real `.env` was left untouched and remains ignored.
+- Port 8000 was occupied during this review. Starting ADK on port 8001 succeeded; the existing process was left untouched.
+
+## Not yet performed in this review
+
+- A second live Gemini prompt was not sent. The initial agent response is recorded as user-verified above.
+- The ADK server's HTTP endpoints could not be reached from a separate validation command in this environment, so endpoint-level session and event inspection was not independently checked here.
+
+Record new experiments only after running them; keep user-reported results labeled as such.
