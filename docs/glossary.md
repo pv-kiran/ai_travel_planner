@@ -11,3 +11,7 @@
 - **ES module (ESM)** — JavaScript module format enabled here with `"type": "module"`.
 - **Zod** — TypeScript schema library supported by ADK for describing and validating structured data. It is installed for compatibility with ADK tool schemas; no tools are used in Phase 1.
 - **API key** — Secret credential used to authenticate requests to the Gemini API.
+- **Mock data** — Fictional sample information used during development; it is not live travel inventory.
+- **Data model** — A TypeScript definition of the fields and types an item contains, such as `Flight`.
+- **Static dataset** — A fixed, source-controlled collection of records, such as `mockHotels`.
+- **Test fixture** — Reusable sample data for checking code behavior.

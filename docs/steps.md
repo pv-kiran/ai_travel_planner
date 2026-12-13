@@ -28,3 +28,16 @@ The official TypeScript quickstart uses `agent.ts` with an exported `rootAgent`;
 The official TypeScript quickstart currently requests Node.js 24.13+ and npm 11.8+. The repository README states a lower Node minimum of 20.19, so this project follows the stricter quickstart requirement. The official `google/adk-js` release page lists v2.6.0 as the current stable release checked for this phase. The repository documents Zod v3 and v4 support and currently declares Zod `^4.6.7`.
 
 The TypeScript agent API used here is `new LlmAgent({ name, description, model, instruction })`. At runtime, ADK's Runner accepts user messages and yields Events; Session services keep conversation state and event history. We do not construct a Runner directly in Phase 1 because the DevTools CLI does that.
+
+## Phase 2A — Mock travel datasets
+
+We added three typed static datasets so later phases can work with predictable travel-shaped examples without network requests, API credentials, or changing live inventory. All records are clearly fictional and prices are INR numbers: flight fares are one-way per person, hotel amounts are nightly room rates, and activity costs are per person.
+
+- `src/types/travel.ts` defines `TravelCity`, `Flight`, `Hotel`, and `Activity`. The city union keeps spellings consistent across records.
+- `src/data/flights.ts` exports 15 mock flights from Kochi to Goa, Delhi, and Bengaluru, including direct and one-stop journeys.
+- `src/data/hotels.ts` exports 12 mock hotels with varied nightly rates, ratings, and amenities.
+- `src/data/activities.ts` exports 15 mock activities with different categories, durations, and free or paid prices.
+- `tsconfig.json` now includes `src/**/*.ts`, so TypeScript checks the data models and datasets as well as the agent.
+- Typechecking passed. A one-off Node validation checked required counts, unique IDs per dataset, non-negative prices, valid hotel ratings, positive durations, integer non-negative flight stops, 24-hour times, and consistent destinations. No testing framework was added.
+
+The arrays can later be reused as test fixtures. No search behavior consumes them in Phase 2A.

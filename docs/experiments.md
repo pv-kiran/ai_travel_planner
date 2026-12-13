@@ -22,3 +22,11 @@
 - The ADK server's HTTP endpoints could not be reached from a separate validation command in this environment, so endpoint-level session and event inspection was not independently checked here.
 
 Record new experiments only after running them; keep user-reported results labeled as such.
+
+## Phase 2A mock data validation
+
+- **TypeScript:** `npm run typecheck` passed after `tsconfig.json` was updated to include `src/**/*.ts`.
+- **Dataset counts:** 15 flights, 12 hotels, and 15 activities.
+- **One-off validation:** Passed checks for ID uniqueness within each dataset, non-negative INR prices, hotel ratings from 0 to 5, positive flight/activity durations, non-negative integer flight stops, 24-hour `HH:mm` flight times, Kochi as every flight's origin, and five records per destination in the flight and activity lists and four hotels per destination.
+- **Variety:** The data includes direct and connecting flights, free and paid activities, and multiple activity categories.
+- **Scope:** Validation used Node's built-in assertions without adding a test framework or permanent validation script. No search or agent integration was tested or implemented in this phase.

@@ -2,6 +2,8 @@
 
 Phase 1 is a learning project with one conversational travel assistant.
 
+Phase 2A adds fictional, static flight, hotel, and activity datasets under `src/data/`. These records are for development and learning only; they do not represent current travel prices, availability, or bookings.
+
 ## Requirements
 
 - Node.js 24.13 or newer

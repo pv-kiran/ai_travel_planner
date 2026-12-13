@@ -14,3 +14,14 @@ flowchart LR
 ```
 
 Each message is run for a session. The Runner records the user message, invokes the agent/model, and sends resulting events back to the UI while the session keeps the conversation history.
+
+## Phase 2A data layer
+
+The datasets are currently independent static inputs. The agent does not read them yet.
+
+```mermaid
+flowchart LR
+  T[Travel TypeScript interfaces] --> F[Mock flights]
+  T --> H[Mock hotels]
+  T --> A[Mock activities]
+```

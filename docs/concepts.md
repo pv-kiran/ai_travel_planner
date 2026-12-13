@@ -25,3 +25,27 @@ An environment variable holds configuration outside source code. `GOOGLE_GENAI_A
 ## Event
 
 An event is one recorded item in a session, such as a user's message or the agent's response. The Dev UI's event history lets you inspect these items after a run.
+
+## Mock data
+
+Mock data is sample information written for development, not gathered from a live service. For example, the listed flight fares are fictional INR values, not prices a traveler can book.
+
+## Data source
+
+A data source is where an application's information comes from. In this phase, the source is the TypeScript files in `src/data/`; no external travel API is queried.
+
+## Data model
+
+A data model describes the fields an item must have. For example, `Flight` requires an ID, route, times, duration, fare, and stop count.
+
+## Static dataset
+
+A static dataset is a fixed list included in the code. `mockHotels` is an exported array that stays the same until a developer changes the source file.
+
+## Test fixture
+
+A test fixture is prepared sample data that can be reused while checking behavior. These mock records can serve as fixtures for later search logic; this phase does not add search behavior or a test framework.
+
+## Why mock data first?
+
+Mock data keeps early development predictable and avoids API credentials, network calls, and live inventory changes. It also makes it clear that the agent must not present these records as current offers.
