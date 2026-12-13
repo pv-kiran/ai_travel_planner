@@ -73,3 +73,35 @@ An edge case is an input at a boundary or an unusual value. Examples include a z
 ## Unit test
 
 A unit test checks a small piece of behavior in isolation. The built-in Node test runner verifies that a zero activity budget returns free activities and that repeated searches give the same result.
+
+## Runtime validation
+
+Runtime validation checks actual values while a program runs. A TypeScript type catches mistakes during development, while a Zod schema can reject malformed data received from a caller.
+
+## Schema
+
+A schema describes allowed data and checks it at runtime. For example, the hotel schema requires a non-empty city and constrains `minRating` to 0 through 5.
+
+## TypeScript type vs. Zod schema
+
+A TypeScript type is removed when code is compiled; it cannot check external input at runtime. A Zod schema remains executable. In this project, the schema also defines the input type through `z.infer`.
+
+## Required and optional fields
+
+A required field must be present; an optional field may be omitted. For example, flight `from` and `to` are required, while `maxStops` is optional. Omission adds no default.
+
+## Schema constraint
+
+A constraint limits valid values. `maxStops` must be a non-negative integer; `maxDurationHours`, when provided, must be greater than zero. `.strict()` rejects unknown object fields.
+
+## `parse` and `safeParse`
+
+`parse` returns validated data or throws a Zod error. `safeParse` returns a success or failure result. For untrusted input, branch on `success` before calling a search function.
+
+## Type inference and single source of truth
+
+`z.infer<typeof flightSearchSchema>` derives the TypeScript input type from the schema. This keeps runtime rules and compile-time types aligned without maintaining two field lists.
+
+## Input validation as an agent guardrail
+
+Before a future agent caller invokes search, it can validate the proposed arguments. For example, a negative price limit is rejected before it reaches `searchFlights`. Phase 2C prepares this boundary but does not connect it to an agent or tool.

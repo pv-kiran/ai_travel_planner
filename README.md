@@ -6,6 +6,8 @@ Phase 2A adds fictional, static flight, hotel, and activity datasets under `src/
 
 Phase 2B adds deterministic TypeScript search functions over those local datasets. Searches are exact for route, city, category, and amenity names after trimming and ignoring letter case. They do not call the agent or an external service.
 
+Phase 2C adds strict Zod schemas to validate search inputs at runtime. Search input TypeScript types are inferred from those schemas. The schemas are ready for a future caller, but are not wired into the agent or an ADK tool.
+
 ## Requirements
 
 - Node.js 24.13 or newer

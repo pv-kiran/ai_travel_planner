@@ -19,3 +19,7 @@
 - **Deterministic** — Producing the same output in the same order for the same input.
 - **Optional filter** — A criterion applied only when a caller supplies it.
 - **Unit test** — A focused, repeatable check of one unit of behavior.
+- **Runtime validation** — Checking actual data while the program runs.
+- **Zod schema** — A runtime description of valid data that can parse or reject an input.
+- **`z.infer`** — A TypeScript utility that derives an input type from a Zod schema.
+- **Strict schema** — An object schema that rejects unrecognized fields.

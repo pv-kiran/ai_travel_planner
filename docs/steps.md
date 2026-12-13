@@ -55,3 +55,17 @@ We added synchronous pure functions that filter the Phase 2A arrays. This lets u
 - `tsconfig.build.json` provides the small emitting build used by tests; the normal `npm run typecheck` remains no-emit.
 
 The functions do not modify the source arrays. Runtime validation of untrusted inputs is deferred to Phase 2C.
+
+## Phase 2C — Zod search input schemas
+
+We added runtime schemas so future callers can reject malformed search arguments before calling the deterministic functions. The services still depend only on the inferred TypeScript input types, not on Zod at runtime.
+
+- `src/schemas/flight-search.schema.ts` validates required route strings, optional non-negative prices, and integer non-negative stops.
+- `src/schemas/hotel-search.schema.ts` validates city, optional nightly price, 0–5 rating, and arrays of non-empty amenities.
+- `src/schemas/activity-search.schema.ts` validates city, optional price/category, and a positive maximum duration.
+- Each object is strict, trims its text, and uses no numeric coercion or defaults.
+- `src/types/search.ts` derives the existing `FlightSearchInput`, `HotelSearchInput`, and `ActivitySearchInput` names from the schemas with `z.infer`. The services retain their existing function contracts and do not import runtime schemas.
+- `tests/schemas.test.mjs` covers schema constraints and demonstrates validated outputs being accepted by search functions. A test-local boundary confirms invalid input is not sent to search.
+- `npm test` passed all 26 tests, including the existing 10 deterministic search tests; `npm run typecheck` passed.
+
+The schemas do not call or modify the agent. ADK FunctionTool integration is outside this phase.

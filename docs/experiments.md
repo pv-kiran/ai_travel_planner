@@ -39,3 +39,11 @@ Record new experiments only after running them; keep user-reported results label
 - **Test runner setup:** The default runner process spawn was blocked in this environment (`spawn EPERM`). The script uses Node's `--test-isolation=none` mode and compiles to `dist/` first; it uses no third-party test dependency.
 - **Correction during testing:** One initial empty-result assertion requested amenities that a hotel actually had. The test was changed to request an absent amenity; the rerun passed all 10 cases.
 - **Scope:** Search functions remain independent of ADK and the agent. No runtime validation, Zod, tools, or external data access was added.
+
+## Phase 2C schema validation
+
+- **TypeScript:** `npm run typecheck` passed with schema-inferred search input types.
+- **Automated tests:** `npm test` passed all 26 cases: 16 schema/runtime-boundary cases and all 10 existing search cases.
+- **Schema checks:** Tests cover required and optional fields, trimming, empty strings, wrong types, strict unknown-field rejection, numeric strings without coercion, negative values, zero boundaries, fractional stops, rating bounds, positive durations, and invalid amenities.
+- **Integration boundary:** Parsed inputs were passed to the existing flight, hotel, and activity search functions. Unknown city names were accepted by schemas for search to resolve. A validation-boundary test confirmed invalid input does not invoke search.
+- **Scope:** No search behavior, dataset, agent behavior, dependency, or ADK tool was changed. No external calls were made.
