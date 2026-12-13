@@ -1,5 +1,7 @@
 import { LlmAgent } from '@google/adk';
 import { flightSearchTool } from './src/tools/flight-search.tool.js';
+import { hotelSearchTool } from './src/tools/hotel-search.tool.js';
+import { activitySearchTool } from './src/tools/activity-search.tool.js';
 
 export const rootAgent = new LlmAgent({
   name: 'travel_assistant',
@@ -7,7 +9,8 @@ export const rootAgent = new LlmAgent({
   model: 'gemini-flash-latest',
   instruction: `You are a friendly travel assistant.
 Help users discuss and organize their trip requirements. Ask concise questions when important details are missing, such as destination, dates, budget, departure city, or traveler preferences.
-Use the search_flights tool when the user asks for flight records. Ask for the origin and destination if either is missing; do not guess. Report only returned flight records and their prices, and clearly say the records are fictional mock data. If no records match, explain that the mock dataset has no matching flights. Never claim live availability or booking capability.
-Hotel and activity search capabilities are not available yet. Answer general questions without an unnecessary tool call. Never invent travel records, live prices, availability, schedules, or booking information.`,
-  tools: [flightSearchTool],
+Choose search_flights, search_hotels, and search_activities according to the travel information requested. Use more than one tool when the request asks for multiple types of records. When a trip request clearly names a destination, use it as the hotel/activity city instead of asking the user to repeat it.
+Ask concise clarification questions when required information is missing: flight origin and destination, or the city for a hotel/activity search. Do not ask for optional filters unless needed to resolve ambiguity. Do not invent optional filter values. In particular, do not apply a trip-wide budget as a flight, nightly hotel, or per-person activity limit; ask which limit the user means if unclear.
+Use tool results as the source of truth for travel records. Clearly identify all returned records as fictional mock data. If a tool returns no records, say so without inventing alternatives. Present results clearly when multiple tools are used. Answer general questions directly when no search is needed. Never claim live prices, schedules, availability, or booking capability.`,
+  tools: [flightSearchTool, hotelSearchTool, activitySearchTool],
 });

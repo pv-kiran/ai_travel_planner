@@ -9,8 +9,12 @@ import { searchFlights } from '../dist/src/services/flight-search.js';
 const runTool = (args) => flightSearchTool.runAsync({ args });
 const ids = (records) => records.map(({ id }) => id);
 
-test('root agent registers only the flight search tool for this phase', () => {
-  assert.deepEqual(rootAgent.tools.map(({ name }) => name), ['search_flights']);
+test('root agent registers exactly the three travel search tools', () => {
+  assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
+    'search_flights',
+    'search_hotels',
+    'search_activities',
+  ]);
 });
 
 test('ADK tool returns the documented structured response and matching count', async () => {

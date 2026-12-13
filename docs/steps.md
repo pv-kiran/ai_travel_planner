@@ -68,7 +68,7 @@ We added runtime schemas so future callers can reject malformed search arguments
 - `tests/schemas.test.mjs` covers schema constraints and demonstrates validated outputs being accepted by search functions. A test-local boundary confirms invalid input is not sent to search.
 - `npm test` passed all 26 tests, including the existing 10 deterministic search tests; `npm run typecheck` passed.
 
-The schemas are used by the Phase 2D flight tool; hotel and activity schemas remain unconnected to the agent.
+At the end of Phase 2C, the schemas were ready for callers but had not yet been connected to the agent.
 
 ## Phase 2D - Flight search FunctionTool
 
@@ -76,8 +76,23 @@ We connected the existing deterministic flight search to the assistant so it can
 
 - `src/tools/flight-search.tool.ts` defines `search_flights` with its model-facing description and a structured `{ source, count, flights }` response.
 - `src/schemas/flight-search.schema.ts` remains the single source for validation and input descriptions. The installed ADK 2.6.0 `FunctionTool` accepts Zod v4 object schemas, converts them to a model-facing declaration, and calls `.parse()` before its callback. A strict schema rejects unknown keys at runtime.
-- `agent.ts` registers only this flight tool and instructs the assistant to ask for missing route details, report returned fictional records only, and not promise live availability or booking.
+- At Phase 2D, `agent.ts` registered only the flight tool and instructed the assistant to ask for missing route details, report returned fictional records only, and not promise live availability or booking.
 - `tests/flight-search-tool.test.mjs` calls the public `runAsync({ args })` API directly, without Gemini, to cover tool responses, filters, empty results, and rejected invalid arguments.
 - In the Dev UI, inspect the session events for the model's tool call and arguments, the `search_flights` response, and the final model answer.
 
-The typical tool lifecycle uses a model call to choose a tool and generate arguments, a tool execution step, and a second model call to explain the result. General conversation can finish without a tool call. Hotel and activity search remain unavailable.
+The typical tool lifecycle uses a model call to choose a tool and generate arguments, a tool execution step, and a second model call to explain the result. General conversation can finish without a tool call.
+
+## Phase 2E - Hotel and activity FunctionTools
+
+We added hotel and activity search to the same assistant as flight search. This lets the model choose from three focused tools and request more than one type of record when the user asks for a combined plan, without adding custom orchestration or trip-total calculations.
+
+- `src/tools/hotel-search.tool.ts` wraps `searchHotels` and `hotelSearchSchema`. It returns `{ source, count, hotels }` and describes nightly INR room rates.
+- `src/tools/activity-search.tool.ts` wraps `searchActivities` and `activitySearchSchema`. It returns `{ source, count, activities }` and describes INR per person, duration in hours, and zero-price free activities.
+- `src/schemas/hotel-search.schema.ts` and `src/schemas/activity-search.schema.ts` now include field descriptions for the model. Their constraints and inferred input types are unchanged.
+- `maxDurationHours` uses a positive-value Zod refinement instead of `.positive()` because the installed ADK conversion emitted Gemini's unsupported `exclusiveMinimum` from `.positive()`. Runtime still rejects zero, negative, and non-number values while accepting positive decimals and omission.
+- `agent.ts` registers `search_flights`, `search_hotels`, and `search_activities` on the existing `rootAgent`. Instructions cover clarification, mock-data grounding, combined results, and budget ambiguity.
+- `tests/multiple-tools.test.mjs` invokes the actual ADK tool `runAsync` boundary with local arguments. It tests result contracts, filters, empty results, and rejected invalid arguments without Gemini calls. Existing flight tests assert all three tools are registered and retain flight behavior checks.
+- `docs/architecture.md` explains that installed ADK 2.6.0 dispatches multiple calls from one model response together and merges their responses. Calls in later model rounds can be sequential. Registration alone does not guarantee selection or parallel execution.
+- `npm test` passed all 44 tests, `npm run typecheck` passed, and `git diff --check` passed. The user confirmed all 11 Phase 2E Dev UI scenarios passed, including a successful retest of the combined flight/hotel scenario after the schema compatibility fix. Exact tool arguments, event traces, call order, timings, and parallel execution evidence were not recorded; Phase 2F can inspect those traces.
+
+The 11 Dev UI scenarios and expected tool choices/arguments are recorded in `docs/experiments.md` as user-confirmed passed. Exact event traces and parallel-call evidence were not supplied; Phase 2F can inspect those details.

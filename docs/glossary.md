@@ -32,3 +32,9 @@
 - **Grounding** — Basing an answer on supplied data or tool results.
 - **Execution trace** — The ordered events from a run, including tool calls and results.
 - **Adapter pattern** — A small layer connecting one component to another component's interface.
+- **Multiple tool registration** — Making several tools available to one agent.
+- **Tool selection** — The model choosing which available tool, if any, helps answer a request.
+- **Multiple tool calls** — One model response requesting more than one tool invocation.
+- **Sequential execution** — Running a later call after an earlier result is available.
+- **Parallel execution** — Running independent calls from the same model response concurrently.
+- **Result aggregation** — Combining tool responses for the model's next step.

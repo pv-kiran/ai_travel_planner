@@ -6,7 +6,7 @@ Phase 2A adds fictional, static flight, hotel, and activity datasets under `src/
 
 Phase 2B adds deterministic TypeScript search functions over those local datasets. Searches are exact for route, city, category, and amenity names after trimming and ignoring letter case. They do not call the agent or an external service.
 
-Phase 2C adds strict Zod schemas to validate search inputs at runtime. Phase 2D connects the flight schema and deterministic search function to the travel assistant through a Google ADK FunctionTool. It searches fictional local records only; hotel and activity tools are not available yet.
+Phase 2C adds strict Zod schemas to validate search inputs at runtime. Phase 2D connects flight search to the assistant with a Google ADK FunctionTool. Phase 2E adds hotel and activity FunctionTools to the same agent. All three tools search fictional local records only.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ npm run dev
 
 `npm test` builds the TypeScript modules into ignored `dist/` output and runs the tests with Node.js's built-in test runner, including ADK FunctionTool tests that do not call Gemini.
 
-Open `http://localhost:8000`, choose `travel_assistant`, and send a trip request. Ask for flights with an origin and destination, for example “Find direct flights from Kochi to Goa under ₹7,000.” Results come from fictional local data, not live inventory. In the UI, inspect the session event history for model tool calls, arguments, tool responses, and final answers. For terminal chat, run `npm run chat`.
+Open `http://localhost:8000`, choose `travel_assistant`, and ask for flights, hotels, activities, or a combination, such as “Find flights from Kochi to Goa and hotels under ₹3,000 per night.” Results come from fictional local data, not live inventory. In the UI, inspect the session event history for selected tools, arguments, tool responses, and final answers. For terminal chat, run `npm run chat`.
 
 For source control, `.adk/` is ignored because the Dev UI stores local session data there.
 
@@ -49,3 +49,5 @@ See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/ste
 - [Google ADK for TypeScript repository](https://github.com/google/adk-js)
 - [ADK sessions](https://google.github.io/adk-docs/sessions/)
 - [ADK event loop](https://google.github.io/adk-docs/runtime/event-loop/)
+- [ADK multi-tool agent tutorial](https://adk.dev/tutorials/multi-tool-agent/)
+- [ADK TypeScript function-call execution source](https://github.com/google/adk-js/blob/main/core/src/agents/functions.ts)

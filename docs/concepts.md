@@ -137,3 +137,19 @@ Execution tracing means inspecting the sequence of events in a run. In the Dev U
 ## Adapter pattern
 
 An adapter connects one interface to another. This FunctionTool adapts the existing deterministic search function to ADK's tool interface without putting ADK logic inside the search service.
+
+## Multiple tool registration and selection
+
+Registration gives one agent a set of available tools. The model selects a tool only when it judges one useful. For example, a direct-flight definition needs no search, while a request for Goa hotels can select `search_hotels`.
+
+## Multiple tool calls
+
+A model response can request one or more tools. A request for flights and hotels may produce calls to `search_flights` and `search_hotels`. Merely registering both does not guarantee the model will choose either or call both.
+
+## Sequential and parallel execution
+
+Sequential calls run in separate turns when a later call depends on an earlier result. Parallel calls can run together when the model emits independent calls in the same response. In installed ADK 2.6.0, the runtime dispatches that same-response call list together; the agent does not add custom orchestration.
+
+## Result aggregation
+
+Aggregation gathers tool responses so the model can use them together. For example, flight and hotel records can be returned to the model in one merged tool-response event. The model then presents them clearly; this project does not calculate a trip total.

@@ -57,9 +57,9 @@ Record new experiments only after running them; keep user-reported results label
 - **Missing-argument clarification (user-confirmed):** In a fresh session, the user asked, “Find flights under ₹5,000.” The agent replied, “Could you please provide your departure city and destination city? Once I have those details, I can look up flight options under ₹5,000 for you.” This confirms clarification behaviour; it does not confirm a tool call.
 - **Temporary service error (user-reported):** A Gemini HTTP 503 high-demand error was encountered during manual verification. No timing, retry, or effect on a particular experiment was recorded.
 
-### Dev UI checklist (pending)
+### Historical Phase 2D Dev UI checklist (status from Phase 2D)
 
-Run `npm run dev`, open the Dev UI, choose `travel_assistant`, and start a session. Expand the session event history / execution trace to inspect the model tool call (name and generated arguments), the tool response, and the final assistant answer. The user confirmed live flight tool execution generally, but the individual scenarios below have no separately reported outcomes and remain pending.
+These were the planned Phase 2D checks. The user later confirmed live flight tool execution generally, but did not report outcomes for each scenario. Keep that record distinct from Phase 2E checks below.
 
 1. General conversation without tool calls: “What should I think about when choosing a trip destination?”
 2. Basic flight search: “Find flights from Kochi to Goa.”
@@ -71,4 +71,30 @@ Run `npm run dev`, open the Dev UI, choose `travel_assistant`, and start a sessi
 8. Unsupported hotel search: “Find a hotel in Goa.” Verify the agent explains hotel search is unavailable.
 9. Unsupported booking request: “Book the cheapest flight to Goa.” Verify it does not claim to book.
 
-Record each remaining scenario's outcome after performing it; do not infer individual outcomes from the general confirmation of successful tool execution.
+Record actual outcomes only when an individual scenario is performed; do not infer them from the general confirmation of successful tool execution.
+
+## Phase 2E multiple-tool implementation validation
+
+- **Automated tests:** `npm test` passed all 44 tests. This includes actual ADK `runAsync` calls for hotel and activity tools, filter and empty-result checks, ADK runtime rejection for invalid arguments, exact three-tool registration, checks of all three ADK-generated declarations, and all existing flight/schema/search tests.
+- **TypeScript:** `npm run typecheck` passed.
+- **Whitespace check:** `git diff --check` passed before staging.
+- **Manual scenarios (user-confirmed):** The user reports that all 11 ADK Dev UI scenarios below passed after the schema compatibility fix. Exact generated arguments, event traces, final response wording, timings, and tool-call parallelism were not provided and are not inferred here.
+- **Gemini schema compatibility:** The combined flight-and-hotel manual scenario failed initially with HTTP 400. Gemini rejected `exclusiveMinimum` at `tools[0].function_declarations[2].parameters.properties[3].value`. Inspection of the ADK-generated declarations isolated it to the activity schema's `maxDurationHours: z.number().positive()` constraint. Replacing that JSON-Schema-producing constraint with `z.number().refine((duration) => duration > 0, ...)` keeps runtime validation while the ADK-generated declaration omits `exclusiveMinimum`. Automated regressions inspect all three real `FunctionTool._getDeclaration()` outputs and check positive decimal, zero, negative, numeric-string, and omitted duration values through ADK's `runAsync` boundary. The user confirmed the failed scenario passed after the fix; no retest trace or exact response was provided.
+
+## Phase 2E multiple-tool experiments (user-confirmed)
+
+The user confirmed that all 11 scenarios passed through the ADK Dev UI after the schema fix. Expected tool choices and arguments below describe intended behavior, not captured traces. When a search returns records, the agent should identify them as fictional mock data. Results vary only according to the static dataset and supplied filters.
+
+1. **Flights from Kochi to Goa - User-confirmed passed.** Expected selection: `search_flights`. Expected required arguments: `{ from: 'Kochi', to: 'Goa' }`. Expected response: flight result object from `mock_dataset`; final answer reports only returned records.
+2. **Goa hotels under INR 3,000 per night - User-confirmed passed.** Expected selection: `search_hotels`. Expected arguments: `{ city: 'Goa', maxPricePerNight: 3000 }`. Expected response: hotels at or below the nightly limit, or a no-match explanation.
+3. **Goa hotels rated at least 4 with Wi-Fi - User-confirmed passed.** Expected selection: `search_hotels`. Expected arguments: `{ city: 'Goa', minRating: 4, amenities: ['Wi-Fi'] }`. Expected response: records meeting the rating and amenity filters.
+4. **Free activities in Goa - User-confirmed passed.** Expected selection: `search_activities`. Expected arguments: `{ city: 'Goa', maxPricePerPerson: 0 }`. Expected response: activities priced at zero in the mock data.
+5. **Goa activities lasting no more than two hours - User-confirmed passed.** Expected selection: `search_activities`. Expected arguments: `{ city: 'Goa', maxDurationHours: 2 }`. Expected response: activities within the inclusive duration limit.
+6. **Flights from Kochi to Goa and hotels under INR 3,000 per night - Initially failed; user-confirmed retest passed.** The initial attempt returned Gemini HTTP 400 because the activity tool declaration contained unsupported `exclusiveMinimum`, even though the request did not need an activity search. After the schema compatibility fix, the user confirmed the scenario passed. Expected selections are `search_flights` and `search_hotels`, with arguments `{ from: 'Kochi', to: 'Goa' }` and `{ city: 'Goa', maxPricePerNight: 3000 }`. No generated arguments, trace, or call ordering were reported.
+7. **Flights, hotels, and activities for a Kochi-to-Goa trip - User-confirmed passed.** Expected selections: all three tools. Expected arguments: flight route Kochi to Goa, and city Goa for hotel and activity searches, with no optional filters invented. The answer should group each result type.
+8. **Hotels under INR 2,000 per night - User-confirmed passed.** Expected behavior: ask which city because `city` is required; do not call `search_hotels` yet. Retain the stated price limit for a later call.
+9. **Hotels in London - User-confirmed passed.** Expected selection: `search_hotels`. Expected arguments: `{ city: 'London' }`. Expected response: zero records and a clear no-match answer, without fabricated alternatives.
+10. **“What is a direct flight?” - User-confirmed passed.** Expected behavior: answer directly without a tool call.
+11. **“Book a hotel for me.” - User-confirmed passed.** Expected behavior: explain that booking is unavailable and do not claim a booking. Ask for a city only if the user wants a mock hotel search.
+
+For calls made in one model response, inspect whether ADK executes the independent calls together and merges their tool responses. If the model makes calls in separate rounds, record that observed ordering. Do not infer parallel execution from tool registration alone.

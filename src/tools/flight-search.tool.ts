@@ -12,7 +12,7 @@ export interface FlightSearchToolResponse {
 export const flightSearchTool = new FunctionTool({
   name: 'search_flights',
   description:
-    'Search fictional flight records. Origin and destination are required. Prices are one-way fares in INR per person. Maximum price and maximum stops are optional; 0 stops means a direct flight. Results do not show live availability and cannot be booked.',
+    'Search fictional flight records in the local mock dataset. Origin and destination are required. Maximum price and maximum stops are optional. Prices are one-way fares in INR per person; 0 stops means a direct flight. Results do not show live availability and cannot be booked.',
   parameters: flightSearchSchema,
   execute: (input): FlightSearchToolResponse => {
     const flights = searchFlights(input);

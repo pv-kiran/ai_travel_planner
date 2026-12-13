@@ -81,4 +81,27 @@ sequenceDiagram
   A-->>U: Fictional records or no-match explanation
 ```
 
-The usual tool path takes two model calls: one to select and parameterize the tool, then another to turn its response into an answer. ADK's `FunctionTool` runtime validation rejects invalid arguments before its execute callback runs.
+The usual tool path takes two model calls: one to select and parameterize a tool, then another to turn its response into an answer. ADK's `FunctionTool` runtime validation rejects invalid arguments before its execute callback runs.
+
+## Phase 2E single agent with three tools
+
+One `LlmAgent` registers all three search tools. Registration makes them available; the model still chooses whether to call one, several, or none. The diagram shows how ADK handles tool calls selected in one model response.
+
+```mermaid
+flowchart LR
+  U[User request] --> A[travel_assistant]
+  A --> M[Gemini selects zero or more tools]
+  M --> D[ADK tool dispatcher]
+  D --> F[search_flights]
+  D --> H[search_hotels]
+  D --> X[search_activities]
+  F --> R[Tool responses]
+  H --> R
+  X --> R
+  R --> G[ADK merges responses]
+  G --> M
+  M --> A
+  A --> O[Answer based on mock records]
+```
+
+In installed ADK 2.6.0, multiple calls emitted in the same model response are dispatched together with `Promise.allSettled`, then their responses are merged for the next model step. If a later tool call depends on an earlier result, the model can request it in a later round, so those calls are sequential. Registering tools alone guarantees neither tool selection nor parallel calls. Phase 2F will inspect actual model traces.

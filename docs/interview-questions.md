@@ -1,7 +1,7 @@
 # Interview questions
 
-1. What does an ADK `FunctionTool` expose to the model, and what does its execute callback do?
-2. How does the flight Zod schema protect the search function at the ADK execution boundary?
-3. What happens during the common two-model-call tool lifecycle?
-4. Why should flight answers use returned mock records and clearly identify them as fictional?
-5. What should you inspect in the Dev UI execution trace to understand a tool call?
+1. What is the difference between registering a tool and the model selecting it?
+2. When can this ADK version run multiple function calls in parallel, and when might calls be sequential?
+3. How are multiple tool responses made available to the model?
+4. Why must the agent clarify whether a budget is per-flight, per-night, per-person, or for the whole trip?
+5. How do the Zod schemas and FunctionTools keep model-generated arguments within the search contracts?
