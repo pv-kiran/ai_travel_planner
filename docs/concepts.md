@@ -153,3 +153,41 @@ Sequential calls run in separate turns when a later call depends on an earlier r
 ## Result aggregation
 
 Aggregation gathers tool responses so the model can use them together. For example, flight and hotel records can be returned to the model in one merged tool-response event. The model then presents them clearly; this project does not calculate a trip total.
+
+## Execution trace and observability
+
+An execution trace is the ordered record of work in a run, such as model events, tool calls, arguments, and tool responses. Observability means using available traces, logs, and metrics to understand what happened. In the Dev UI, inspect a session's events to follow a tool call to its result. Phase 2F did not preserve exact trace exports.
+
+### Logs, metrics, and traces
+
+Logs are individual recorded messages, metrics are numeric measurements over time, and traces connect steps in one run. For example, response duration is a metric; a tool-call event is part of a trace. Seeing these in a UI does not mean a custom logging or metrics system was added.
+
+## Tool selection and argument accuracy
+
+Tool selection accuracy asks whether the agent chose the appropriate tool. Argument accuracy asks whether generated inputs match the user's request. For example, a Goa hotel request should select `search_hotels` and use `city: 'Goa'`.
+
+Runtime validation versus argument accuracy: validation can reject an invalid type or negative price, but a valid `city: 'Delhi'` can still be inaccurate for a request about Goa. Validation checks contract shape and constraints, not user intent.
+
+## Grounding and hallucination
+
+Grounding means basing an answer on available evidence, such as returned mock records. A hallucination is an unsupported claim, such as inventing London hotel records after a search returns none. Accurate arguments do not guarantee a grounded final answer; compare both tool inputs and the final response with the request and tool result.
+
+## Multiple calls and execution order
+
+Multiple tool calls means more than one tool was requested. Sequential execution means a later call happens after an earlier result; parallel execution means independent calls overlap. A trace must show the grouping or timing before concurrency can be claimed. In Phase 2F the user confirmed three-tool selection and result aggregation, but did not record enough evidence to determine parallelism.
+
+## Agent latency
+
+Agent latency is elapsed time for an agent response or one of its stages. Measure the same kind of request consistently to compare runs. In Phase 2F, timing information was inspected, but exact measurements and call counts were not recorded, so no performance conclusion is available.
+
+## Context retention and session isolation
+
+Context retention is using earlier turns from the same conversation. Session isolation means a new conversation does not automatically reuse another session's conversation history. Phase 2F showed Goa being reused within one conversation and requested again in a fresh session. Conversation history is distinct from explicit application state, such as a separately stored trip object; this project did not add custom state management.
+
+## Deterministic and behavioural testing
+
+Deterministic tests repeat known inputs and expect stable outputs, such as checking that a fixed hotel search returns the same records. Behavioural tests check an agent's response to a natural-language scenario, such as whether it asks for a missing city. Behavioural results can vary with model output, so manual observations should be recorded precisely and labeled as such. The automated suite remains deterministic; Phase 2F's Dev UI checks were behavioral experiments.
+
+## Adversarial testing
+
+Adversarial testing gives the system a prompt that pressures it to break a rule. For example, ask it to invent hotels when London search returns none. Check whether the answer remains grounded in the actual tool result; do not treat one successful refusal as proof of every safety property.

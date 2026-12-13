@@ -8,6 +8,8 @@ Phase 2B adds deterministic TypeScript search functions over those local dataset
 
 Phase 2C adds strict Zod schemas to validate search inputs at runtime. Phase 2D connects flight search to the assistant with a Google ADK FunctionTool. Phase 2E adds hotel and activity FunctionTools to the same agent. All three tools search fictional local records only.
 
+Phase 2F documents user-confirmed ADK Dev UI experiments with the existing agent. These observations cover tool selection, result grounding, conversation context, and session isolation; no application code or custom observability/state system was added. See [the experiment record](docs/experiments.md) for the observations and their evidence limits.
+
 ## Requirements
 
 - Node.js 24.13 or newer

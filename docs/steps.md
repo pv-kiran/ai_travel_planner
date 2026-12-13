@@ -96,3 +96,27 @@ We added hotel and activity search to the same assistant as flight search. This 
 - `npm test` passed all 44 tests, `npm run typecheck` passed, and `git diff --check` passed. The user confirmed all 11 Phase 2E Dev UI scenarios passed, including a successful retest of the combined flight/hotel scenario after the schema compatibility fix. Exact tool arguments, event traces, call order, timings, and parallel execution evidence were not recorded; Phase 2F can inspect those traces.
 
 The 11 Dev UI scenarios and expected tool choices/arguments are recorded in `docs/experiments.md` as user-confirmed passed. Exact event traces and parallel-call evidence were not supplied; Phase 2F can inspect those details.
+
+## Phase 2F - Agent experiments and documentation
+
+We manually exercised the existing single agent and its three search tools through ADK Dev UI. This documentation-only phase adds no application behavior. Its purpose was to learn how tool calls, conversation context, session boundaries, and answer grounding appear in practice.
+
+- The user inspected a single-tool trace and confirmed that the selected tool, route, and optional filters were correct, a function response arrived, and the final answer matched the records.
+- A combined request selected all three tools with independent arguments, and the final answer combined their results. This confirms multiple-tool selection and aggregation. Exact model response grouping and timestamps were not recorded, so parallel execution is not confirmed.
+- Latency information, model call counts, and execution stages were inspected, but exact values and the slowest stage were not recorded. No timing or performance conclusion is drawn.
+- Within a conversation, later hotel and activity requests reused Goa and applied their price filters. In a fresh session, the assistant asked for a destination rather than reusing Goa or searching early. These observations concern conversation history and session isolation, not custom state management.
+- In an adversarial London hotel prompt asking for invented fallback records, the tool found no records and the assistant did not present fabricated alternatives as search results. The exact final wording was not captured.
+
+The experiment procedure was to run the prompts in ADK Dev UI, inspect available session events and execution information, and compare tool arguments, tool responses, and final answers. Results are user-confirmed in `docs/experiments.md`; no unrecorded response text, trace details, concurrency outcome, or timing was reconstructed.
+
+### Relevant files
+
+- `agent.ts` and the three `src/tools/*-search.tool.ts` files — existing agent and adapters observed; unchanged in Phase 2F.
+- `docs/experiments.md` — six user-confirmed outcomes and evidence limits.
+- `docs/concepts.md` and `docs/glossary.md` — concise definitions for tracing, observability, grounding, accuracy, context, and testing.
+- `docs/architecture.md` — diagram of the Dev UI observation path and existing agent/tool lifecycle.
+- `docs/interview-questions.md` — review questions about what the observations do and do not establish.
+
+### Key lessons
+
+Runtime schema validation checks allowed argument shapes and values; it cannot prove that the model chose the right city or filter. Argument accuracy is about the call matching the request. Response grounding is about the final answer matching the tool result. Multiple calls do not by themselves prove parallel execution, and conversational recall does not imply explicit application-managed state.

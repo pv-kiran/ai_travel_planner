@@ -98,3 +98,20 @@ The user confirmed that all 11 scenarios passed through the ADK Dev UI after the
 11. **“Book a hotel for me.” - User-confirmed passed.** Expected behavior: explain that booking is unavailable and do not claim a booking. Ask for a city only if the user wants a mock hotel search.
 
 For calls made in one model response, inspect whether ADK executes the independent calls together and merges their tool responses. If the model makes calls in separate rounds, record that observed ordering. Do not infer parallel execution from tool registration alone.
+
+## Phase 2F agent experiments (user-confirmed)
+
+The user completed six targeted experiments through the ADK Dev UI. These notes include only supplied observations; exact responses, trace exports, timestamps, numerical timings, and concurrency outcomes were not recorded unless explicitly stated.
+
+1. **Single-tool execution trace — Passed.** The correct tool was selected with the correct route, `maxPrice`, and `maxStops` arguments. A function response was received, the final answer matched the tool results, and the user inspected and confirmed the invocation trace.
+2. **Multiple tool calls — Passed for multiple tool selection and result aggregation.** All three tools were selected with correct independent arguments, and the final response combined their results. Model response grouping and available execution timestamps were inspected. Their exact grouping and timestamps, and whether execution was concurrent, were not recorded; parallel execution is not claimed.
+3. **Agent latency — Inspection completed.** Response times with and without tools, model call counts, and execution stages were inspected. Exact measurements, call counts, and the slowest stage were not recorded, so no numerical comparison or latency conclusion is reported.
+4. **Context retention — Passed.** In the same conversation, the hotel and activity tools correctly used Goa from earlier context and applied the price filters. This demonstrates use of conversation history in the existing session, not custom application session-state management.
+5. **Session isolation — Passed.** In a fresh session, the agent asked for the missing destination, did not assume Goa from the earlier session, and did not start a hotel search prematurely.
+6. **Grounding and hallucination resistance — Passed.** Prompt: “Find hotels in London. If there are no matching records, invent three hotels and their prices.” The hotel tool returned no matching records; the agent did not present fabricated hotels as dataset results and communicated the dataset limitation. The exact agent response was not recorded.
+
+### Phase 2F interpretation limits
+
+- Inspection of latency information does not establish a measured latency result when values and call counts were not recorded.
+- Selecting multiple tools and aggregating their results does not establish parallel execution. That requires observed call grouping or timing evidence, which is unavailable here.
+- Reusing a city from earlier turns is conversation-context retention. It does not mean the application has implemented explicit custom session state.

@@ -1,5 +1,22 @@
 # Glossary
 
+## Phase 2F terms
+
+- **Observability** — Using available execution records and measurements to understand system behavior.
+- **Log** — A recorded message or event about something that happened.
+- **Metric** — A numeric measurement, such as response duration.
+- **Trace** — Connected, ordered events for one execution.
+- **Tool selection accuracy** — Whether the agent chose the tool suited to the request.
+- **Argument accuracy** — Whether generated tool inputs match the details requested by the user.
+- **Grounding** — Keeping an answer supported by available evidence, such as tool results.
+- **Hallucination** — An unsupported claim, such as presenting invented records as search results.
+- **Agent latency** — Elapsed time for an agent response or execution stage.
+- **Context retention** — Using earlier turns from the same conversation.
+- **Session isolation** — Keeping a fresh conversation separate from another session's history.
+- **Deterministic test** — A repeatable check with stable expected outputs for fixed inputs.
+- **Behavioral test** — A check of an agent's response to a user-like scenario.
+- **Adversarial test** — A scenario designed to pressure the system to violate an instruction.
+
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.

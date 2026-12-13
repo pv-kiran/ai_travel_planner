@@ -104,4 +104,27 @@ flowchart LR
   A --> O[Answer based on mock records]
 ```
 
-In installed ADK 2.6.0, multiple calls emitted in the same model response are dispatched together with `Promise.allSettled`, then their responses are merged for the next model step. If a later tool call depends on an earlier result, the model can request it in a later round, so those calls are sequential. Registering tools alone guarantees neither tool selection nor parallel calls. Phase 2F will inspect actual model traces.
+In installed ADK 2.6.0, multiple calls emitted in the same model response are dispatched together with `Promise.allSettled`, then their responses are merged for the next model step. If a later tool call depends on an earlier result, the model can request it in a later round, so those calls are sequential. Registering tools alone guarantees neither tool selection nor parallel calls. Phase 2F observations are recorded below; they do not establish parallel execution.
+
+## Phase 2F observation path
+
+Phase 2F used the existing Dev UI and application. It did not add an observability service or state store. The experimenter inspected the session's available events and run information, then compared calls and responses with the final answer.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant UI as ADK Dev UI
+  participant A as Existing agent
+  participant T as Existing search tools
+  participant D as Mock datasets
+  U->>UI: Send a travel request
+  UI->>A: Run in current session
+  A->>T: Select tool and provide arguments
+  T->>D: Search local records
+  D-->>T: Matching records or no matches
+  T-->>A: Structured tool result
+  A-->>UI: Final response
+  UI-->>U: Display answer and available event history
+```
+
+The user confirmed the outcomes documented in `docs/experiments.md`. Execution information was inspected for the multiple-tool experiment, but exact values and grouping were not recorded, so the diagram makes no concurrency claim. Session history may provide context within that session; a new session did not inherit the earlier destination in the reported experiment. Neither behavior implies custom application state management.
