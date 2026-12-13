@@ -47,3 +47,28 @@ Record new experiments only after running them; keep user-reported results label
 - **Schema checks:** Tests cover required and optional fields, trimming, empty strings, wrong types, strict unknown-field rejection, numeric strings without coercion, negative values, zero boundaries, fractional stops, rating bounds, positive durations, and invalid amenities.
 - **Integration boundary:** Parsed inputs were passed to the existing flight, hotel, and activity search functions. Unknown city names were accepted by schemas for search to resolve. A validation-boundary test confirmed invalid input does not invoke search.
 - **Scope:** No search behavior, dataset, agent behavior, dependency, or ADK tool was changed. No external calls were made.
+
+## Phase 2D FunctionTool validation
+
+- **Installed versions:** `@google/adk` 2.6.0 and Zod 4.6.7. No dependency upgrades were made.
+- **ADK API inspection:** The installed `FunctionTool` declarations and implementation confirm that `runAsync({ args, toolContext })` parses Zod object parameters before running the execute callback. Invalid parsed arguments throw a tool-scoped error. The model-facing declaration is generated from the Zod schema, including its field descriptions. Gemini schema conversion removes `additionalProperties`, but runtime `.parse()` still enforces the strict Zod object.
+- **Automated tests:** `npm test` passed all 33 tests, including seven FunctionTool/agent integration tests and all existing schema and search tests. `npm run typecheck` passed.
+- **Live flight tool execution (user-confirmed):** The user confirmed successful flight tool execution and expected responses through the ADK Dev UI. Exact prompts, tool arguments, event traces, and individual checklist cases were not supplied, so none are inferred here.
+- **Missing-argument clarification (user-confirmed):** In a fresh session, the user asked, “Find flights under ₹5,000.” The agent replied, “Could you please provide your departure city and destination city? Once I have those details, I can look up flight options under ₹5,000 for you.” This confirms clarification behaviour; it does not confirm a tool call.
+- **Temporary service error (user-reported):** A Gemini HTTP 503 high-demand error was encountered during manual verification. No timing, retry, or effect on a particular experiment was recorded.
+
+### Dev UI checklist (pending)
+
+Run `npm run dev`, open the Dev UI, choose `travel_assistant`, and start a session. Expand the session event history / execution trace to inspect the model tool call (name and generated arguments), the tool response, and the final assistant answer. The user confirmed live flight tool execution generally, but the individual scenarios below have no separately reported outcomes and remain pending.
+
+1. General conversation without tool calls: “What should I think about when choosing a trip destination?”
+2. Basic flight search: “Find flights from Kochi to Goa.”
+3. Direct flights: “Find direct flights from Kochi to Delhi.”
+4. Budget filter: “Find flights from Kochi to Bengaluru under ₹8,000.”
+5. Missing route detail: “Find me a flight to Goa.” Verify the assistant asks for the origin.
+6. Unknown destination: “Find flights from Kochi to Atlantis.”
+7. Empty results: “Find flights from Kochi to Goa under ₹0.”
+8. Unsupported hotel search: “Find a hotel in Goa.” Verify the agent explains hotel search is unavailable.
+9. Unsupported booking request: “Book the cheapest flight to Goa.” Verify it does not claim to book.
+
+Record each remaining scenario's outcome after performing it; do not infer individual outcomes from the general confirmation of successful tool execution.

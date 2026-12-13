@@ -104,4 +104,36 @@ A constraint limits valid values. `maxStops` must be a non-negative integer; `ma
 
 ## Input validation as an agent guardrail
 
-Before a future agent caller invokes search, it can validate the proposed arguments. For example, a negative price limit is rejected before it reaches `searchFlights`. Phase 2C prepares this boundary but does not connect it to an agent or tool.
+Before the agent invokes search, ADK validates proposed arguments. For example, a negative price limit is rejected before it reaches `searchFlights`.
+
+## FunctionTool
+
+An ADK `FunctionTool` wraps ordinary code so an agent can call it. Here, `search_flights` wraps `searchFlights` and returns a structured object with a source, count, and records.
+
+## Tool definition and registration
+
+A tool definition gives the model a name, description, and parameter schema, plus an execute callback. Registration makes the tool available to an agent by adding it to `rootAgent`'s `tools` array.
+
+## Tool selection and argument generation
+
+The model decides whether a tool helps answer the user's request, then generates arguments matching its schema. A request for direct flights may become `{ from: 'Kochi', to: 'Goa', maxStops: 0 }`. Missing required details should be requested from the user.
+
+## Tool execution and response
+
+ADK validates arguments and calls the execute function. The callback returns a structured result, such as `{ source: 'mock_dataset', count: 0, flights: [] }`; an empty result is still a successful response.
+
+## Agentic loop and two-call lifecycle
+
+An agentic loop lets the model request a tool, lets ADK execute it, then gives the tool result back to the model to compose an answer. A common lifecycle uses one model call to select the tool and a second model call to explain the result. A general question may need only one model call and no tool.
+
+## Grounding
+
+Grounding means tying an answer to supplied evidence. Flight records and prices reported by this assistant should come from the tool response. These records are fictional, so they are not evidence of current availability or bookable fares.
+
+## Execution tracing
+
+Execution tracing means inspecting the sequence of events in a run. In the Dev UI, open the session event history to inspect the model's tool call and arguments, the tool response, and the final answer.
+
+## Adapter pattern
+
+An adapter connects one interface to another. This FunctionTool adapts the existing deterministic search function to ADK's tool interface without putting ADK logic inside the search service.

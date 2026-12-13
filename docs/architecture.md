@@ -41,7 +41,7 @@ flowchart LR
 
 ## Phase 2C validation boundary
 
-The schemas are standalone and ready for future callers. Tests demonstrate validating before search; the agent is not connected to this flow.
+Phase 2C tests demonstrate validation before search. Phase 2D connects the flight schema to the agent through a FunctionTool.
 
 ```mermaid
 flowchart LR
@@ -51,3 +51,34 @@ flowchart LR
   S --> D[Mock dataset]
   D --> S
 ```
+
+## Phase 2D flight tool lifecycle
+
+The FunctionTool uses the same strict Zod schema as the existing search contract. ADK parses tool arguments before the callback. It calls the deterministic search function and sends the structured tool response to the model, which produces the user-facing answer.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as travel_assistant
+  participant M as Gemini
+  participant T as search_flights FunctionTool
+  participant Z as flightSearchSchema
+  participant S as searchFlights
+  participant D as mockFlights
+  U->>A: Ask for flights
+  A->>M: User request and available tool declaration
+  M-->>A: Tool call with generated arguments
+  A->>T: Execute tool call
+  T->>Z: Parse arguments
+  Z-->>T: Validated and trimmed input
+  T->>S: Search input
+  S->>D: Filter local records
+  D-->>S: Matching records
+  S-->>T: Sorted flights
+  T-->>A: source, count, flights
+  A->>M: Tool response
+  M-->>A: Final answer grounded in result
+  A-->>U: Fictional records or no-match explanation
+```
+
+The usual tool path takes two model calls: one to select and parameterize the tool, then another to turn its response into an answer. ADK's `FunctionTool` runtime validation rejects invalid arguments before its execute callback runs.

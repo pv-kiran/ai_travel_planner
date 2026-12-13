@@ -23,3 +23,12 @@
 - **Zod schema** — A runtime description of valid data that can parse or reject an input.
 - **`z.infer`** — A TypeScript utility that derives an input type from a Zod schema.
 - **Strict schema** — An object schema that rejects unrecognized fields.
+- **FunctionTool** — An ADK wrapper that exposes a code function to an agent.
+- **Tool definition** — A tool's model-facing name, description, and parameter schema.
+- **Tool registration** — Adding a tool to an agent's available tools.
+- **Tool call** — A model request to run a named tool with generated arguments.
+- **Tool response** — The structured result returned by a tool.
+- **Agentic loop** — The cycle of model response, tool execution, and model follow-up.
+- **Grounding** — Basing an answer on supplied data or tool results.
+- **Execution trace** — The ordered events from a run, including tool calls and results.
+- **Adapter pattern** — A small layer connecting one component to another component's interface.

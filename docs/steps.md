@@ -68,4 +68,16 @@ We added runtime schemas so future callers can reject malformed search arguments
 - `tests/schemas.test.mjs` covers schema constraints and demonstrates validated outputs being accepted by search functions. A test-local boundary confirms invalid input is not sent to search.
 - `npm test` passed all 26 tests, including the existing 10 deterministic search tests; `npm run typecheck` passed.
 
-The schemas do not call or modify the agent. ADK FunctionTool integration is outside this phase.
+The schemas are used by the Phase 2D flight tool; hotel and activity schemas remain unconnected to the agent.
+
+## Phase 2D - Flight search FunctionTool
+
+We connected the existing deterministic flight search to the assistant so it can answer flight-record questions using local fictional data. The tool is a small ADK adapter; the search service remains independent of ADK.
+
+- `src/tools/flight-search.tool.ts` defines `search_flights` with its model-facing description and a structured `{ source, count, flights }` response.
+- `src/schemas/flight-search.schema.ts` remains the single source for validation and input descriptions. The installed ADK 2.6.0 `FunctionTool` accepts Zod v4 object schemas, converts them to a model-facing declaration, and calls `.parse()` before its callback. A strict schema rejects unknown keys at runtime.
+- `agent.ts` registers only this flight tool and instructs the assistant to ask for missing route details, report returned fictional records only, and not promise live availability or booking.
+- `tests/flight-search-tool.test.mjs` calls the public `runAsync({ args })` API directly, without Gemini, to cover tool responses, filters, empty results, and rejected invalid arguments.
+- In the Dev UI, inspect the session events for the model's tool call and arguments, the `search_flights` response, and the final model answer.
+
+The typical tool lifecycle uses a model call to choose a tool and generate arguments, a tool execution step, and a second model call to explain the result. General conversation can finish without a tool call. Hotel and activity search remain unavailable.
