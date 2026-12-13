@@ -30,3 +30,12 @@ Record new experiments only after running them; keep user-reported results label
 - **One-off validation:** Passed checks for ID uniqueness within each dataset, non-negative INR prices, hotel ratings from 0 to 5, positive flight/activity durations, non-negative integer flight stops, 24-hour `HH:mm` flight times, Kochi as every flight's origin, and five records per destination in the flight and activity lists and four hotels per destination.
 - **Variety:** The data includes direct and connecting flights, free and paid activities, and multiple activity categories.
 - **Scope:** Validation used Node's built-in assertions without adding a test framework or permanent validation script. No search or agent integration was tested or implemented in this phase.
+
+## Phase 2B search validation
+
+- **TypeScript:** `npm run typecheck` passed with the search input types and service modules included.
+- **Automated tests:** `npm test` passed all 10 Node test cases.
+- **Coverage:** Tests exercise route and city searches, omitted and combined filters, case and whitespace handling, inclusive price/rating/duration limits, `maxStops: 0`, zero-budget activities, multiple amenities, unknown destinations, empty results, sorting, repeatability, and dataset immutability.
+- **Test runner setup:** The default runner process spawn was blocked in this environment (`spawn EPERM`). The script uses Node's `--test-isolation=none` mode and compiles to `dist/` first; it uses no third-party test dependency.
+- **Correction during testing:** One initial empty-result assertion requested amenities that a hotel actually had. The test was changed to request an absent amenity; the rerun passed all 10 cases.
+- **Scope:** Search functions remain independent of ADK and the agent. No runtime validation, Zod, tools, or external data access was added.

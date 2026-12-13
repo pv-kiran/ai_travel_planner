@@ -4,6 +4,8 @@ Phase 1 is a learning project with one conversational travel assistant.
 
 Phase 2A adds fictional, static flight, hotel, and activity datasets under `src/data/`. These records are for development and learning only; they do not represent current travel prices, availability, or bookings.
 
+Phase 2B adds deterministic TypeScript search functions over those local datasets. Searches are exact for route, city, category, and amenity names after trimming and ignoring letter case. They do not call the agent or an external service.
+
 ## Requirements
 
 - Node.js 24.13 or newer
@@ -25,8 +27,11 @@ Put your Google AI Studio key in `.env` as `GOOGLE_GENAI_API_KEY`. Keep `.env` p
 
 ```powershell
 npm run typecheck
+npm test
 npm run dev
 ```
+
+`npm test` builds the TypeScript search modules into ignored `dist/` output and runs the tests with Node.js's built-in test runner.
 
 Open `http://localhost:8000`, choose `travel_assistant`, and send a trip request. In the UI, use the session controls to select a conversation and inspect its event history to see the user message and agent response. Session state and event history are available in the UI's session inspection area. For terminal chat, run `npm run chat`.
 

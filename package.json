@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "adk web agent.ts",
     "chat": "adk run agent.ts",
-    "typecheck": "tsc --noEmit"
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test --test-isolation=none"
   },
   "dependencies": {
     "@google/adk": "^2.6.0",

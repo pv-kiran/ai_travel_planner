@@ -25,3 +25,16 @@ flowchart LR
   T --> H[Mock hotels]
   T --> A[Mock activities]
 ```
+
+## Phase 2B search flow
+
+Search is a separate pure data layer. It does not invoke the agent or model.
+
+```mermaid
+flowchart LR
+  I[Typed search input] --> S[Search function]
+  S --> D[Static mock dataset]
+  D --> S
+  S --> R[Filtered results sorted by price and ID]
+  T[Node unit tests] --> S
+```

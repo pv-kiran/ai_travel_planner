@@ -15,3 +15,7 @@
 - **Data model** — A TypeScript definition of the fields and types an item contains, such as `Flight`.
 - **Static dataset** — A fixed, source-controlled collection of records, such as `mockHotels`.
 - **Test fixture** — Reusable sample data for checking code behavior.
+- **Pure function** — A function that returns results from its inputs without changing shared state.
+- **Deterministic** — Producing the same output in the same order for the same input.
+- **Optional filter** — A criterion applied only when a caller supplies it.
+- **Unit test** — A focused, repeatable check of one unit of behavior.

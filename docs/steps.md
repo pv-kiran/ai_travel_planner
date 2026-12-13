@@ -41,3 +41,17 @@ We added three typed static datasets so later phases can work with predictable t
 - Typechecking passed. A one-off Node validation checked required counts, unique IDs per dataset, non-negative prices, valid hotel ratings, positive durations, integer non-negative flight stops, 24-hour times, and consistent destinations. No testing framework was added.
 
 The arrays can later be reused as test fixtures. No search behavior consumes them in Phase 2A.
+
+## Phase 2B — Deterministic search functions
+
+We added synchronous pure functions that filter the Phase 2A arrays. This lets us exercise travel search behavior without involving the LLM, ADK, network calls, or changing datasets.
+
+- `src/types/search.ts` defines strongly typed inputs with required route or city fields and optional filters.
+- `src/services/flight-search.ts` filters by exact route, maximum fare, and maximum stops.
+- `src/services/hotel-search.ts` filters by city, nightly price, minimum rating, and requires every requested amenity to match.
+- `src/services/activity-search.ts` filters by city, per-person price, category, and maximum duration.
+- All searches trim and case-fold user text, recognize zero-valued filters, use inclusive numeric limits, return an empty array for no matches, and sort by price with ID as a deterministic tie-breaker.
+- `tests/search.test.mjs` uses Node's built-in `node:test` and `assert` modules. `npm test` compiles TypeScript into ignored `dist/` output before running the tests.
+- `tsconfig.build.json` provides the small emitting build used by tests; the normal `npm run typecheck` remains no-emit.
+
+The functions do not modify the source arrays. Runtime validation of untrusted inputs is deferred to Phase 2C.
