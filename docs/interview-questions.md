@@ -36,3 +36,9 @@
 29. What does a user's high-level Dev UI confirmation establish, and what requires an inspected trace or recorded tool arguments?
 30. How do scripted Runner integration results differ from live model behavioral observations?
 31. Why should a model change made to work around a quota be recorded without treating it as a code-driven behavior change?
+
+32. How does a specialist agent differ from a FunctionTool, and why does each Phase 4D specialist receive only one tool?
+33. Why do the specialist factories create fresh `LlmAgent` instances, and what parent ownership rule does ADK 2.6.0 enforce?
+34. What do the scripted Runner tests prove about a specialist, and what live-model behavior remains unverified?
+35. How does Agent-as-Tool delegation differ from a graph that runs independent research tasks in parallel?
+36. Why does narrow tool access support least privilege without guaranteeing context isolation?

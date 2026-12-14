@@ -289,3 +289,29 @@ An **integration test** verifies components work together: the Runner executes t
 The user reports that ADK Dev UI experiments with the configured agent showed the expected behavior for live tool declaration use, conversational slot filling, state updates and freshness, optional preference changes, independent searches, invalid updates, session isolation, completion, and grounded responses. These are high-level user-reported observations, not results independently repeated by the reviewer.
 
 The model was changed to `gemini-3.5-flash-lite` before the experiments because the user's previous model had exhausted its daily quota. No exact prompts, tool arguments, individual event traces, response text, timings, or per-scenario evidence were supplied. The scripted Runner tests remain the reproducible integration checks; the Dev UI report is the only Phase 3G behavioral evidence.
+
+## Phase 4A–4D — Agent architecture and specialization
+
+A **single-agent system** has one agent handle a request; a **multi-agent system** divides work among agents. The production app still has one root agent. Defining additional agents does not connect them automatically.
+
+**Specialization** gives an agent a narrow job: `flight_agent` searches only fictional flight records. This is **separation of concerns**—flight instructions and capability live separately from hotel and activity behavior. A **FunctionTool** is a bounded code operation such as search; an **agent** combines a model, instructions, and tools to interpret a task.
+
+A **root agent** starts an ADK agent tree; a **sub-agent** is attached below a parent. A **factory** creates a configured instance. Phase 4D factories return fresh standalone agents. ADK 2.6.0 assigns parent ownership when a parent is constructed with sub-agents and rejects an agent instance that already has a parent. No composition is performed in this phase.
+
+**Agent communication** passes task input or results between agents. **Delegation** assigns work to another agent; a **handoff** transfers control in an agent tree. **Agent-as-Tool** exposes an agent through a tool interface. These are finalized future decisions, not implemented behavior. For example, a future root may invoke a flight specialist for route research.
+
+A **supervisor-worker pattern** has a coordinator assign focused tasks and combine results. **Agent routing** chooses the recipient: deterministic routing uses fixed rules, while LLM-based routing asks a model to choose. Phase 4D adds no routing or coordinator.
+
+A **communication contract** describes task inputs and result shape. Search FunctionTools already have typed inputs and structured results; a future agent-to-agent contract remains to be designed. **Context isolation** limits prior history or state available to an agent. Focused instructions alone do not guarantee runtime isolation.
+
+**Shared state** is data available across components; **state ownership** says which component may update it. Saved trip requirements remain handled by the production requirement tools. Specialists have no requirements tools, and Runner tests verify that their searches leave seeded requirements unchanged.
+
+**Sequential execution** waits for one operation to finish before starting a dependent one. **Parallel execution** runs independent work concurrently. Phase 4D executes specialists independently. A future graph will run flight, hotel, and activity research in parallel after inputs are known, then aggregate results; no graph exists yet.
+
+The finalized design uses Agent-as-Tool for conversational delegation and a graph for complete-trip parallel research. Future research execution data will be kept separate from the saved `travelRequirements` object, which remains the source for user-approved trip requirements. These integration and state-management choices are documented, not implemented in Phase 4D.
+
+**Agent composition** combines instances into a larger system. Because ADK agents can have only one parent, fresh factory instances are suitable for future composition. **Least privilege** gives an agent only needed capabilities: the flight specialist has `search_flights`, not hotel, activity, or requirements tools.
+
+An **agent-level test** checks configuration and runtime execution. Here, a real ADK Runner and FunctionTool run with a scripted model, verifying events, results, and state preservation. It does not verify live Gemini tool choice, argument extraction, clarification quality, domain adherence, or grounding. Multi-agent systems can divide work and run independent tasks concurrently, but add routing, communication, context, and failure-handling complexity.
+
+Phase 4D implements standalone specialists and deterministic tests only. Agent-as-Tool delegation and graph orchestration remain planned.

@@ -325,3 +325,73 @@ flowchart LR
 ```
 
 The configured model is `gemini-3.5-flash-lite`, selected by the user before the experiments after the prior model reached its daily quota. This review did not execute live model requests.
+
+## Phase 4D: production and specialist boundaries
+
+The production root remains unchanged. The three specialists are independently constructible but are not connected to that root.
+
+```mermaid
+flowchart LR
+  U[User] --> R[Production travel_assistant]
+  R --> M[Gemini 3.5 Flash-Lite]
+  R --> F[search_flights]
+  R --> H[search_hotels]
+  R --> A[search_activities]
+  R --> T[Update/get requirements tools]
+  F --> DS[Fictional datasets]
+  H --> DS
+  A --> DS
+```
+
+```mermaid
+flowchart TB
+  FF[createFlightAgent] --> FA[flight_agent]
+  HF[createHotelAgent] --> HA[hotel_agent]
+  AF[createActivityAgent] --> AA[activity_agent]
+  FA -. standalone in Phase 4D .-> R[travel_assistant]
+  HA -. standalone in Phase 4D .-> R
+  AA -. standalone in Phase 4D .-> R
+```
+
+## Phase 4D specialist execution
+
+```mermaid
+flowchart LR
+  U[Specialist task] --> L[Specialized LlmAgent]
+  L -->|search_flights| FT[Existing flight FunctionTool]
+  L -->|search_hotels| HT[Existing hotel FunctionTool]
+  L -->|search_activities| AT[Existing activity FunctionTool]
+  FT --> S[Existing deterministic search service]
+  HT --> S
+  AT --> S
+  S --> D[Fictional static dataset]
+  S --> L
+```
+
+## Planned Phase 4 architecture (not implemented)
+
+Agent-as-Tool is the planned conversational delegation boundary: the root may later invoke a specialist as a bounded tool. The exact communication contract and runtime context behavior will need testing when integrated.
+
+```mermaid
+flowchart LR
+  U[User] --> R[Root assistant]
+  R -->|Agent-as-Tool delegation| F[Flight specialist]
+  R -->|Agent-as-Tool delegation| H[Hotel specialist]
+  R -->|Agent-as-Tool delegation| A[Activity specialist]
+  F --> R
+  H --> R
+  A --> R
+```
+
+The finalized research workflow uses graph-based parallel orchestration because flight, hotel, and activity lookups can be independent once their inputs are known. Research execution data will remain separate from saved `travelRequirements`. This graph, state separation, and aggregation are future work; Phase 4D does not start parallel tasks.
+
+```mermaid
+flowchart LR
+  I[Validated research task] --> G[Future research graph]
+  G -->|parallel| F[Flight specialist]
+  G -->|parallel| H[Hotel specialist]
+  G -->|parallel| A[Activity specialist]
+  F --> C[Future result aggregation]
+  H --> C
+  A --> C
+```

@@ -160,3 +160,9 @@ These are user-reported, high-level observations. The review did not repeat the 
 Before the experiments, the user changed the configured model because the previous model's daily quota was exhausted. The current model is `gemini-3.5-flash-lite`, as configured in `agent.ts`. No further live Gemini requests were made for this documentation review.
 
 **Automated validation for this review:** `npm test` passed all 91 tests; `npm run typecheck` passed; `git diff --check` passed. These checks validate the repository code and documentation, not the reported live Gemini behavior.
+
+## Phase 4D specialist tests
+
+The deterministic tests create the flight, hotel, and activity specialists and invoke each through an ADK `Runner`, its existing production FunctionTool, an in-memory session service, and a test-only scripted model. Tests inspect tool-call and tool-response events, compare the returned structured result with the direct FunctionTool result, exercise zero-valued filters and an empty hotel result, reject invalid tool arguments, and verify that seeded `travelRequirements` state has no delta and remains unchanged.
+
+`npm test` passed **98 tests** (91 existing tests plus seven specialist tests). `npm run typecheck` and `git diff --check` passed. The production root agent configuration remained unchanged. No Gemini API or Dev UI request was made. Live tool choice, argument extraction, clarification behavior, response grounding, and adherence to specialist instructions remain untested.

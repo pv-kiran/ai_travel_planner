@@ -60,6 +60,29 @@
 - **Runner integration test** — A test of ADK invocation, tool execution, events, and session persistence together.
 - **Behavioral test** — A test of a live model's tool choice, argument extraction, and instruction following.
 
+## Phase 4 terms
+
+- **Single-agent system** — One agent handles requests using its model, instructions, and tools.
+- **Multi-agent system** — Multiple agents have separate responsibilities and may coordinate.
+- **Specialist agent** — An agent limited to a focused task, such as searching fictional hotels.
+- **Root agent** — The top-level agent used to start an ADK agent tree.
+- **Sub-agent** — An agent attached under a parent in an ADK agent tree.
+- **Agent factory** — A function that creates a configured agent instance; these factories create fresh specialists.
+- **Agent composition** — Combining agents into a larger system; an ADK instance can have only one parent.
+- **Agent communication** — Passing a task or result between agents.
+- **Delegation** — Assigning a task to another agent.
+- **Handoff** — Transferring control between agents in an agent tree.
+- **Agent-as-Tool** — A pattern where one agent invokes another through a tool interface; planned, not implemented.
+- **Supervisor-worker pattern** — A coordinator assigns work to focused agents and combines results.
+- **Agent routing** — Choosing which agent handles a request, using fixed rules or model decisions.
+- **Communication contract** — The agreed task input and result shape between components.
+- **Context isolation** — Restricting the history or state a component receives; instruction text alone does not guarantee it.
+- **Shared state / state ownership** — Data accessible to components / responsibility for changing that data.
+- **Sequential execution** — Run a task after a prerequisite completes.
+- **Parallel execution** — Run independent tasks concurrently.
+- **Least privilege** — Give an agent only the tools needed for its assigned work.
+- **Agent-level test** — A configuration or execution test; scripted models test wiring, not live model decisions.
+
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.

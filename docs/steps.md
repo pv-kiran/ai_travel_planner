@@ -212,6 +212,33 @@ The test-only `ScriptedLlm extends BaseLlm` supplies fixed function calls and te
 
 The installed package declarations and runtime inspected for this phase are `agents/llm_agent.d.ts`, `agents/readonly_context.d.ts`, `runner/runner.d.ts`, `models/base_llm.d.ts`, `agents/processors/instructions_llm_request_processor.js`, and the Runner/tool execution implementation. The corresponding official references are the [ADK context guide](https://github.com/google/adk-docs/blob/main/docs/context/index.md), [TypeScript `LlmAgent` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/LlmAgent.html), [TypeScript `Runner` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/Runner.html), [instruction request processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/instructions_llm_request_processor.ts), and [Runner source](https://github.com/google/adk-js/blob/main/core/src/runner/runner.ts). The package installed in this project remains the authority for the 2.6.0 behavior described above.
 
+## Phase 4D - Specialized travel research agents
+
+### What and why
+
+We added one standalone `LlmAgent` factory for each travel search domain. Specialization gives every agent a focused role and only the matching search capability. This lets us validate each worker independently before connecting specialists to a coordinator in a later phase.
+
+### How it works
+
+Each factory creates a fresh `LlmAgent` configured with `gemini-3.5-flash-lite`, a focused instruction string, a unique description, and exactly one existing FunctionTool. A test-only `ScriptedLlm` is supplied to a clone of each configured specialist. A real ADK `Runner` emits the tool call and response events without a live model request.
+
+Tests seed valid travel requirements in `InMemorySessionService`, run a specialist search, and confirm the saved object is unchanged and no requirements state delta is emitted. This verifies the tested search path did not update requirements; it does not claim the instruction text guarantees runtime context isolation.
+
+### Implementation and test files
+
+- `src/agents/specialist-model.ts` - shared specialist model identifier.
+- `src/agents/flight.agent.ts`, `src/agents/hotel.agent.ts`, `src/agents/activity.agent.ts` - fresh standalone factories and exact tool allocation.
+- `src/instructions/flight-agent.ts`, `src/instructions/hotel-agent.ts`, `src/instructions/activity-agent.ts` - domain instructions, clarification rules, price semantics, and mock-data limits.
+- `tests/specialized-agents.test.mjs` - factory configuration, root-agent preservation, Runner events/results, zero filters, validation, and state preservation.
+- `agent.ts` - unchanged production root configuration; specialists are not registered or delegated to.
+
+### Important findings
+
+- Installed ADK 2.6.0 declares `LlmAgent` with `name`, `description`, `model`, `instruction`, and `tools` configuration. Existing `FunctionTool` objects are accepted in its `tools` array.
+- `BaseAgent` assigns `parentAgent` when a parent is constructed with `subAgents` and rejects attaching an instance that already has a parent. The factories return fresh roots, suitable for future composition without reusing a parented instance.
+- The seven new tests use a scripted model for deterministic Runner behavior. They do not establish that Gemini chooses the right specialist, extracts arguments, clarifies appropriately, or follows the domain instructions.
+- Phase 4D implements standalone specialists only. Agent-as-Tool delegation, graph execution, parallel orchestration, and result aggregation remain planned.
+
 ## Phase 3G - Final review and live experiments
 
 ### What and why

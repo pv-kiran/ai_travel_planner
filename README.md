@@ -18,6 +18,8 @@ Phase 3F Runner integration tests use ADK's `InMemorySessionService`; requiremen
 
 Phase 3G records user-reported successful ADK Dev UI experiments for the state-aware assistant. The currently configured model is `gemini-3.5-flash-lite`; it was selected before those experiments after the user's previous model reached its daily quota. The experiment notes are user-reported rather than independently repeated or accompanied by detailed traces.
 
+Phase 4D adds three independently runnable specialist agents for fictional flights, hotels, and activities. Each specialist uses the existing search FunctionTool for its domain. The production root agent remains unchanged; specialists are not yet composed or delegated to. Deterministic Runner tests use a scripted model and make no live Gemini requests.
+
 ## Requirements
 
 - Node.js 24.13 or newer
