@@ -48,3 +48,9 @@
 39. Which nested child events are visible to the parent Runner, and what does the AgentTool return?
 40. How can child state deltas reach a parent session, and why do the production search specialists leave trip requirements unchanged?
 41. How should an intake agent respond when a nested AgentTool returns empty output after a child failure?
+
+42. How do AgentTool and FunctionTool differ in what runs after a root tool call?
+43. Why does a correct specialist choice not guarantee correct delegated arguments?
+44. What can the eight user-reported Phase 4F passes establish, and what remains unknown without traces?
+45. Why does invoking all three AgentTools not establish that their executions were concurrent?
+46. Which Phase 4 limitations motivate structured contracts and graph orchestration in Phase 5?

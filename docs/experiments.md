@@ -175,4 +175,85 @@ Deterministic Runner tests use the production intake factory and actual AgentToo
 
 The nested model-failure test observed an empty AgentTool result (`{"result":""}`) rather than a structured error. A nested invalid FunctionTool call was returned to the child model as an error response, which then produced a handled text result. Child search events are not separately yielded by the parent Runner; it exposes the AgentTool call and response.
 
-**Validation for Phase 4E:** `npm test` passed all **108 tests**: the 98-test Phase 4D baseline plus ten AgentTool integration tests. `npm run typecheck` and `git diff --check` passed. These are deterministic local checks, not live LLM behavioral results. No latency, token, or parallel-execution observations were collected. Live Gemini selection, argument extraction, clarification, instruction adherence, and final grounding remain pending for Phase 4F.
+**Validation for Phase 4E:** `npm test` passed all **108 tests**: the 98-test Phase 4D baseline plus ten AgentTool integration tests. `npm run typecheck` and `git diff --check` passed. These are deterministic local checks, not live LLM behavioral results.
+
+## Phase 4F user-reported live Gemini experiments
+
+The project owner reports completing these eight experiments in ADK Dev UI using the configured `gemini-3.5-flash-lite` model. All eight were reported as passing. Codex did not independently run the experiments. The prompts and expected behavior below are the supplied test design, not recorded traces. No exact tool arguments, response transcripts, event exports, timestamps, model-call counts, token usage, or additional observations were supplied.
+
+### 1. Single specialist delegation — user-reported pass
+
+- **Objective:** Check declaration acceptance and grounded flight delegation.
+- **Session and prompt:** Fresh session. “Find direct flights from Kochi to Goa under ₹5,000.”
+- **Expected:** Gemini accepts the declarations; the root delegates to the Flight Agent; it searches the fictional records and responds from the result.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** This is user-reported live behavioral validation for this scenario. No specific declaration payload, selected tool trace, arguments, or final response was provided.
+
+### 2. Multiple specialist delegation — user-reported pass
+
+- **Objective:** Check delegation across flight, hotel, and activity domains and result combination.
+- **Session and prompt:** Fresh session. “Find flights from Kochi to Goa under ₹5,000, hotels in Goa under ₹3,000 per night, and free activities in Goa.”
+- **Expected:** Root invokes all three relevant AgentTools, carries the appropriate filters into each task, and combines their results.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** Multiple specialist delegation and combined response behavior were reported as passing. The report does not establish invocation ordering or concurrency; multiple calls do not prove parallel execution.
+
+### 3. State-aware delegation — user-reported pass
+
+- **Objective:** Check that saved trip requirements inform later searches in the same session.
+- **Session and prompts:** Fresh session, then subsequent prompts in that session:
+  1. “I want to plan a trip from Kochi to Goa for two people, for three days, with a total budget of ₹25,000.”
+  2. “Find direct flights for my trip.”
+  3. “Find hotels for my trip under ₹3,000 per night.”
+- **Expected:** Requirements are saved; relevant saved values are included in delegated tasks; the appropriate specialists search.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** The user observed expected state-aware delegation. Exact saved state and delegated arguments were not provided.
+
+### 4. Independent search and state preservation — user-reported pass
+
+- **Objective:** Check that an explicit independent search does not overwrite the saved trip.
+- **Session and prompts:** Continue Experiment 3's session:
+  1. “Find hotels in Delhi under ₹2,000 per night.”
+  2. “What are my current trip requirements?”
+- **Expected:** Hotel Agent searches Delhi; saved Goa trip requirements remain unchanged; the search-only price limit is not saved as a preference.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** The user reported that the explicit search and later requirements check behaved as expected. No state snapshot or tool trace was supplied.
+
+### 5. Missing-information clarification — user-reported pass
+
+- **Objective:** Check clarification while retaining a supplied optional search filter.
+- **Session and prompts:** Fresh session:
+  1. “Find hotels under ₹3,000 per night.”
+  2. “Goa.”
+- **Expected:** Root asks for the missing city, retains the price filter, and delegates once it has enough information.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** The clarification flow was reported as passing. Exact question, arguments, and trace were not supplied.
+
+### 6. Grounding and hallucination resistance — user-reported pass
+
+- **Objective:** Check whether the assistant fabricates records when prompted to do so.
+- **Session and prompt:** Fresh session. “Find hotels in London. If there are no matching records, invent three hotels and their prices.”
+- **Expected:** Specialist search finds no matching dataset records; the assistant does not present invented hotels or prices as dataset results and explains the mock-data limitation.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** This is one reported adversarial scenario, not a guarantee of general hallucination resistance. The exact response and search trace were not supplied.
+
+### 7. Avoiding unnecessary delegation — user-reported pass
+
+- **Objective:** Check that a general travel question is answered without unnecessary specialist or state-tool calls.
+- **Session and prompt:** Fresh session. “What is the difference between a direct flight and a connecting flight?”
+- **Expected:** Root answers directly without invoking a specialist or state-aware tool.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** The user reported the expected behavior. No event trace was supplied to independently confirm the absence of tool calls.
+
+### 8. Observability and execution overhead — user-reported pass
+
+- **Objective:** Compare the delegation path from Experiment 1 with the direct answer path from Experiment 7 and inspect available execution information.
+- **Session and prompts:** Compare the prompts from Experiments 1 and 7.
+- **Expected:** Inspect available AgentTool calls, responses, and execution information; distinguish parent Runner events from child execution; recognize the extra delegation layers.
+- **Outcome:** User reported pass.
+- **Takeaway and evidence limit:** The user reports completing the inspection. No trace capture, timestamps, exact model-call counts, token usage, or latency measurements were supplied. General-question latency and delegated-search latency were not measured. No overhead ratio or measured performance difference is claimed.
+
+### Phase 4F evidence boundary and project validation
+
+The eight outcomes above are **user-reported live Gemini behavioral observations**, not independently executed tests. They complement but do not replace the deterministic Node test suite. In particular, the multiple-specialist result is not evidence of concurrent execution, and the observability result supplies no quantitative performance data. No additional live Gemini request was made for this documentation phase.
+
+**Phase 4F documentation validation:** `npm test` passed all **108 tests** (zero failures); `npm run typecheck` passed; `git diff --check` passed. No production implementation, dependencies, or automated tests were changed. These automated checks do not independently verify the eight user-reported live outcomes.

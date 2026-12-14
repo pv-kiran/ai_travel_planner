@@ -22,6 +22,8 @@ Phase 4D added three independently runnable specialist agents for fictional flig
 
 Phase 4E turns the production `travel_assistant` into an intake agent. It keeps the two travel-requirements tools and delegates research through three ADK `AgentTool` wrappers. Each child is run in an ephemeral in-memory session; only the delegated request is sent as child conversation content. Non-internal parent state is copied into the child context, and eligible child state deltas can be merged back. Specialists are not given the root's conversation history or dynamic instruction snapshot automatically. No live model behavior was tested.
 
+Phase 4F records eight user-reported ADK Dev UI experiments for specialist delegation, state-aware and independent searches, clarification, grounding, unnecessary delegation, and observability. The user reported all eight as passing; no exact traces, arguments, transcripts, timing, model-call counts, or evidence of concurrent AgentTool execution were supplied. The deterministic test suite remains separate from these live observations. Phase 4 is complete; graph-based research orchestration is planned for Phase 5.
+
 ## Requirements
 
 - Node.js 24.13 or newer

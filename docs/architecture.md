@@ -468,3 +468,48 @@ ADK does not yield child Runner events directly as root events; the root receive
 - Child events are consumed within `AgentTool`; the root receives the AgentTool response, not the child's individual search tool events.
 
 Official reference: [ADK AgentTool documentation](https://google.github.io/adk-docs/tools-custom/function-tools/) and [TypeScript implementation in google/adk-js](https://github.com/google/adk-js/blob/main/core/src/tools/agent_tool.ts). Installed package declarations and runtime are authoritative for the pinned 2.6.0 behavior in this project.
+
+## Phase 4F: final architecture review
+
+### Specialist responsibility boundaries
+
+```mermaid
+flowchart TB
+  I[travel_assistant intake: conversation, requirements, delegation, final answer]
+  I --> R[update/get travel requirements]
+  I --> FT[flight_agent: flight research]
+  I --> HT[hotel_agent: hotel research]
+  I --> AT[activity_agent: activity research]
+  FT --> F[search_flights only]
+  HT --> H[search_hotels only]
+  AT --> A[search_activities only]
+  F --> D[Fictional static datasets]
+  H --> D
+  A --> D
+```
+
+The current production composition contains four agents, five FunctionTools across the root and specialists, three AgentTools on the root, and 42 fictional dataset records. The root owns user-facing requirements and delegation. Each specialist has only its domain search FunctionTool. Requirements state is process-local through the configured in-memory session service.
+
+### Planned Phase 5 research graph (not implemented)
+
+```mermaid
+flowchart LR
+  Q[Validated research request] --> G[Planned graph workflow]
+  G -->|independent task| F[Flight research]
+  G -->|independent task| H[Hotel research]
+  G -->|independent task| A[Activity research]
+  F --> C[Planned structured result contract]
+  H --> C
+  A --> C
+  C --> O[Planned aggregation]
+```
+
+This diagram is a future design. Current AgentTool behavior does not guarantee concurrent execution. Phase 5 is planned to add graph orchestration, structured specialist outputs and controlled result aggregation; none is part of the current implementation.
+
+### Phase 4 closure and remaining boundaries
+
+The owner reported all eight Phase 4F Dev UI scenarios as passing. This is user-reported behavioral evidence, not a trace-level audit by Codex. It does not include exact tool calls, arguments, transcripts, timings, call counts, or proof of concurrency. The deterministic suite separately verifies local ADK wiring and behavior with scripted models.
+
+Known limitations: specialist results are natural-language text rather than validated output objects, so information may be lost between response layers; AgentTool does not guarantee full context isolation and eligible child state deltas may propagate; child events are not directly emitted in the parent Runner stream; an empty result can ambiguously signal execution failure; nested calls add model work and may add latency/cost; session persistence remains in-memory; and the selected live scenarios do not cover all requests.
+
+Planned follow-up: Phase 5 addresses structured outputs, communication contracts and graph orchestration; Phase 6 addresses reliability, error handling, observability and performance; Phase 7 addresses systematic routing, grounding and agent-behavior evaluation. These improvements are not implemented here.

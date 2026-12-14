@@ -210,7 +210,42 @@ The test-only `ScriptedLlm extends BaseLlm` supplies fixed function calls and te
 - Scripted responses prove runtime execution and persistence, not that Gemini will detect intent, choose a tool, extract arguments, or follow the instruction policy.
 - No live Gemini or Dev UI experiment was performed. Those behavioral experiments are reserved for Phase 3G. In-memory session values do not survive process restart.
 
-The installed package declarations and runtime inspected for this phase are `agents/llm_agent.d.ts`, `agents/readonly_context.d.ts`, `runner/runner.d.ts`, `models/base_llm.d.ts`, `agents/processors/instructions_llm_request_processor.js`, and the Runner/tool execution implementation. The corresponding official references are the [ADK context guide](https://github.com/google/adk-docs/blob/main/docs/context/index.md), [TypeScript `LlmAgent` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/LlmAgent.html), [TypeScript `Runner` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/Runner.html), [instruction request processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/instructions_llm_request_processor.ts), and [Runner source](https://github.com/google/adk-js/blob/main/core/src/runner/runner.ts). The package installed in this project remains the authority for the 2.6.0 behavior described above.
+
+## Phase 3G - Final review and live experiments
+
+### What and why
+
+We recorded the user's completed ADK Dev UI checks as a final behavioral review of Phase 3. This compares deterministic Runner integration checks with user-reported live behavior without treating scripted responses as evidence of Gemini decisions.
+
+### User-reported observations and files
+
+The user reported expected behavior for live tool declarations, multi-turn requirement collection, state updates and freshness, preference changes, independent searches, invalid updates, session isolation, completion, and grounding. These were high-level observations; no per-scenario prompts, arguments, exact responses, traces, or timings were supplied. The model was changed to `gemini-3.5-flash-lite` before the experiments after the previous model's daily quota was exhausted.
+
+Relevant files: `agent.ts`, `tests/state-aware-agent.test.mjs`, `docs/experiments.md`, and the Phase 3 learning documentation. The current phase's experiments are recorded separately in `docs/experiments.md`.
+
+### Validation and limitations
+
+These were user-reported observations, not independently reproduced here. Scripted Runner tests establish integration and state behavior, not independent LLM decisions. `ReadonlyContext` runtime state still has mutator methods despite its read-only intent, and `InMemorySessionService` persists only in process memory.
+
+## Phase 4A–4C - Multi-agent learning and architecture decisions
+
+### What and why
+
+We established the design vocabulary and boundaries before adding agent composition. Phase 4A covers single-agent versus multi-agent systems, specialization, separation of concerns, and the cost of coordination. Phase 4B covers communication, delegation, handoffs, Agent-as-Tool, routing, and context sharing. Phase 4C records responsibility boundaries, least privilege, state ownership, typed communication contracts, and the decision to use conversational Agent-as-Tool delegation with a later graph for complete research.
+
+### How it works
+
+These steps are learning and architecture decisions, not separate runtime features. A FunctionTool is a bounded code operation; an agent uses a model and instructions to choose and interpret operations. The intake agent owns the user conversation and trip requirements. Each specialist owns one search domain. The graph-based research workflow and structured agent-to-agent result contracts remain future work.
+
+### Relevant files and validation
+
+- `docs/concepts.md` - definitions and examples for agent specialization, delegation, routing, state ownership, and multi-agent tradeoffs.
+- `docs/glossary.md` - concise terminology.
+- `docs/architecture.md` - single-agent baseline and planned/current architecture diagrams.
+- `docs/interview-questions.md` - review questions for the design choices.
+- `docs/experiments.md` - distinguishes architecture decisions from tested behavior.
+
+No separate code or tests were added for Phases 4A–4C. The architecture choice is reflected by the Phase 4D factories and Phase 4E AgentTool integration below; graph orchestration is still planned.
 
 ## Phase 4D - Specialized travel research agents
 
@@ -275,29 +310,30 @@ Parent state is copied into the child session, but parent conversation events an
 
 The suite preserves the 98 Phase 4D tests and adds ten AgentTool integration tests. It does not establish live Gemini routing, natural-language extraction, clarification quality, instruction adherence, or final-answer grounding. No live requests, latency measurements, token measurements, or parallel-execution claims were made.
 
-## Phase 3G - Final review and live experiments
+## Phase 4F - Live experiments and Phase 4 closure
 
 ### What and why
 
-We recorded the user's completed ADK Dev UI checks as a final behavioral review of Phase 3. The purpose was to compare the deterministic Runner integration already tested locally with the user's live-model observations, without treating the scripted model as evidence of Gemini decision-making.
+The project owner reported completing eight Phase 4 scenarios through ADK Dev UI. We record those observations separately from deterministic tests so the learning record distinguishes live model behavior from scripted runtime checks.
 
-### User-reported observations
+### How it works
 
-The user reports the expected agent behavior across live tool declaration use, multi-turn requirement collection, state updates and freshness, optional preference management, independent searches without automatic state changes, invalid update handling, session isolation, requirements completion, and grounded responses. These are high-level area-level observations; no individual prompts, tool traces, exact arguments, exact responses, or timings were supplied.
+The experiment record gives each scenario its goal, supplied prompt(s), expected behavior, reported outcome, takeaway, and evidence limits. All eight outcomes are labeled user-reported passes. No live requests were made by Codex during this documentation phase.
 
-The user changed the model before the experiments because the prior model's daily quota was exhausted. The configured model is now `gemini-3.5-flash-lite`. The change is preserved in `agent.ts`, and the registration test and model documentation use that same identifier. This phase did not make additional Gemini requests.
+The scenarios covered single and multiple specialist delegation, state-aware delegation, independent search with state preservation, missing-city clarification, one adversarial grounding prompt, avoiding unnecessary delegation, and inspecting available observability/overhead information. The observability scenario is reported as passed, but no trace captures, exact call counts, timestamps, token figures, or latency measurements were provided. Multiple delegation does not prove concurrent execution.
 
-### Implementation and documentation files
+### Documentation files
 
-- `agent.ts` - preserves the user-selected model configuration.
-- `tests/state-aware-agent.test.mjs` - keeps the production configuration assertion aligned with the current model; the scripted model remains test-only.
-- `docs/experiments.md` - records user-reported behavior and its evidence limits.
-- `README.md`, `docs/concepts.md`, `docs/glossary.md`, `docs/architecture.md`, `docs/interview-questions.md`, and `docs/steps.md` - summarize Phase 3 and its tested and reported boundaries.
+- `docs/experiments.md` - the eight scenario records and the evidence boundary.
+- `docs/architecture.md` - implemented Phase 4 topology, responsibility boundaries, nested execution, and clearly marked planned Phase 5 graph.
+- `docs/concepts.md` and `docs/glossary.md` - delegation accuracy, state preservation, behavioral testing, evidence limits, and future terms.
+- `docs/interview-questions.md` - review questions for delegation, evidence, concurrency, and future architecture.
+- `README.md` - Phase 4 completion and experiment summary.
 
-### Important limitations
+### Validation and important findings
 
-- The Dev UI observations are reported by the user and were not independently reproduced in this review.
-- Scripted model responses confirm Runner integration, tool dispatch, event handling, and persistence; they do not prove independent LLM intent recognition, tool selection, argument generation, or conversational policy following.
-- No serialized declaration payloads, per-tool traces, exact responses, timings, or detailed evidence were provided. The live observations do not establish those details.
-- `ReadonlyContext`'s installed runtime state wrapper exposes mutator methods despite its read-only intent; the instruction provider only calls `has` and `get`, and a real-context test verifies no mutation.
-- `InMemorySessionService` retains state only in process memory.
+The implementation references were checked against the repository. Phase 4's current production architecture remains `travel_assistant` plus three AgentTool-wrapped specialists; the root has two state-aware FunctionTools and three AgentTools. All four agents use `gemini-3.5-flash-lite`. The existing deterministic suite remains the repeatable runtime check; live outcomes are owner-reported, selected scenarios rather than comprehensive evaluation.
+
+Documented limitations include natural-language specialist outputs, possible information loss across agent layers, state propagation and incomplete context isolation, hidden child events in the parent event stream, ambiguous empty AgentTool errors, extra model work, process-local session storage, and unverified parallel execution. Planned phases: Phase 5 structured contracts and graph orchestration; Phase 6 reliability, observability and performance; Phase 7 systematic behavioral evaluation.
+
+No production implementation, dependency, model setting, or automated test was modified for Phase 4F. `npm test` passed all 108 tests, `npm run typecheck` passed, and `git diff --check` passed; details are in `docs/experiments.md`.

@@ -96,6 +96,23 @@
 - **State delta propagation** — Merging qualifying child state changes back into the parent tool context.
 - **Multi-agent execution overhead** — Additional model work and Runner/session setup from nested delegation; this project records no timing measurement.
 
+## Phase 4F terms
+
+- **Delegation accuracy** — Whether the intake agent chooses the intended specialist; observed here only in selected user-reported scenarios.
+- **Delegation argument accuracy** — Whether the delegated task preserves the user's route, city, and explicit filters.
+- **State-aware delegation** — Using relevant saved trip requirements in a specialist request without changing them.
+- **State preservation** — Keeping saved requirements unchanged during a search-only request.
+- **Clarification behavior** — Asking for required missing information while retaining supplied filters.
+- **Behavioral validation** — Checking live model behavior; distinct from scripted deterministic integration tests.
+- **Evidence limitation** — A boundary on what an observation establishes; a reported pass without trace data does not establish exact calls, arguments, or timing.
+- **Execution overhead** — Extra model and runtime work from nested agent calls; no quantitative Phase 4 measurement was provided.
+- **Hallucination resistance** — Avoiding fabricated claims in a tested scenario; one passing prompt is not a general guarantee.
+- **Observability** — Inspecting available calls, results, and execution stages; the reported Phase 4 inspection had no supplied trace captures or measurements.
+- **Structured output contract** — A validated output shape between agents; planned for Phase 5, not used for specialist final responses in this phase.
+- **Graph orchestration** — A graph coordinating research tasks and dependencies; planned for Phase 5 and not implemented.
+- **Reliability and performance work** — Planned Phase 6 improvements for errors, observability, and efficiency.
+- **Systematic agent evaluation** — Planned Phase 7 evaluation of routing, grounding, and overall behavior.
+
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.

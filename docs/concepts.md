@@ -335,3 +335,25 @@ An **execution trace** from the root shows its AgentTool call and response. Nest
 ADK catches an invalid child FunctionTool call and makes the error response available to the specialist model, which can produce a handled response. In the tested nested model-failure case, the root received `{ result: "" }`; no structured error explanation was propagated. The root instructions therefore treat empty or unusable AgentTool output as delegation failure and forbid claiming research success.
 
 Nested execution adds another model run and Runner/session setup to the root request, so it can add work and latency. This phase records no latency or token measurements. Deterministic tests use scripted models to verify wiring and state behavior; actual Gemini routing, context interpretation, and user-facing behavior remain unverified.
+
+## Phase 4F — Live behavior and Phase 4 review
+
+**Delegation accuracy** asks whether the intake agent chose the intended specialist. **Delegation argument accuracy** asks whether it supplied the right task details, such as the requested city and nightly price. These are different checks: the right hotel agent can still receive the wrong city. The owner reported the selected delegation scenarios as passing; exact traces and arguments were not supplied. Implementation: `src/instructions/travel-assistant.ts`; deterministic coverage: `tests/agent-tool-integration.test.mjs`.
+
+**State-aware delegation** uses saved trip requirements for a search explicitly about the current trip. **State preservation** means an independent search, such as “Find hotels in Delhi,” leaves a saved Goa trip unchanged. The owner reported both scenarios as passing. The deterministic suite also checks state deltas and session behavior, but scripted models do not establish Gemini's independent choices.
+
+**Clarification behavior** asks for required details that are missing before delegating. Example: “Find hotels under ₹3,000 per night” needs a city, while retaining the supplied price filter. The owner reported this scenario as passing; no exact clarification or trace was recorded.
+
+**Grounding** means basing travel claims on returned records. **Hallucination resistance** means not presenting made-up records as real dataset results when asked to invent them. The London hotel prompt was one adversarial check, reported as passing; it cannot guarantee behavior for other prompts. Search records remain fictional. Implementation boundaries are described in `src/instructions/travel-assistant.ts` and the specialist instruction modules.
+
+**Avoiding unnecessary delegation** means answering a general question directly when no specialist or state tool is needed. Example: explain direct versus connecting flights without searching. The owner reported this scenario as passing; an event trace was not supplied.
+
+**Observability** is the ability to inspect calls, responses, and execution stages. **Execution overhead** is extra work from nested model and Runner execution. The owner reported inspecting this area as passing, but supplied no traces, call counts, timings, token usage, or quantitative comparison. Therefore no latency or performance conclusion is recorded. The deterministic evidence is in `tests/agent-tool-integration.test.mjs`; user-reported live scenarios are in `docs/experiments.md`.
+
+**Behavioral testing** checks how a live model interprets and follows instructions. **Deterministic integration testing** uses fixed scripted responses to repeatably check wiring, runtime calls, events, and state changes. The 108 local tests do not prove Gemini routing or language behavior. Phase 4F's eight live outcomes are owner-reported observations, not tests independently executed by Codex.
+
+### Phase 4 summary
+
+Phase 4A–4C introduced specialization, communication, delegation choices, responsibility boundaries, least privilege, and the planned architecture. Phase 4D implemented fresh specialist factories, each with one domain search tool. Phase 4E composed them using AgentTool under the intake root. Phase 4F records selected live behavior observations. Current production composition is in `agent.ts` and `src/agents/travel-intake.agent.ts`; specialist factories are in `src/agents/flight.agent.ts`, `hotel.agent.ts`, and `activity.agent.ts`.
+
+Phase 5 graph orchestration and structured specialist contracts are planned, not implemented. Phase 6 reliability/performance work and Phase 7 systematic behavior evaluation are also planned. The existing AgentTool composition does not establish concurrent execution.
