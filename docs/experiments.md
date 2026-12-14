@@ -115,3 +115,7 @@ The user completed six targeted experiments through the ADK Dev UI. These notes 
 - Inspection of latency information does not establish a measured latency result when values and call counts were not recorded.
 - Selecting multiple tools and aggregating their results does not establish parallel execution. That requires observed call grouping or timing evidence, which is unavailable here.
 - Reusing a city from earlier turns is conversation-context retention. It does not mean the application has implemented explicit custom session state.
+
+## Phase 3D deterministic validation
+
+Phase 3D uses local automated tests only. No Gemini calls or Dev UI experiments are part of this phase. `npm test` passed all 66 tests, including 22 requirements tests and the existing 44 tests. `npm run typecheck` passed. The suite checks requirements schemas, merge and clearing behavior, cross-field validation, immutability, and derived summaries.

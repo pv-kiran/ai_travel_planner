@@ -11,3 +11,12 @@
 8. Why do multiple tool calls not automatically prove parallel execution?
 9. How does conversation history differ from explicit application-managed session state?
 10. How do deterministic tests and behavioral tests complement each other, and what does an adversarial test check?
+
+11. What is the difference between prompt engineering and context engineering?
+12. How do session history, application state, and model memory differ?
+13. What state scopes does ADK expose, and why does an in-memory session service lose data after restart?
+14. What is the difference between `Context` and `ReadonlyContext`, and how does a state delta relate to an event?
+15. How should an application collect partial trip requirements and derive completeness without storing duplicate state?
+16. Why are business validation and cross-field validation both needed for a travel route?
+17. How should omitted preferences, supplied values, and explicit `null` updates behave differently?
+18. How can concurrent state updates cause a race condition, and what does the Phase 3D merge service not solve?

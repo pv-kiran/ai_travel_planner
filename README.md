@@ -10,6 +10,8 @@ Phase 2C adds strict Zod schemas to validate search inputs at runtime. Phase 2D 
 
 Phase 2F documents user-confirmed ADK Dev UI experiments with the existing agent. These observations cover tool selection, result grounding, conversation context, and session isolation; no application code or custom observability/state system was added. See [the experiment record](docs/experiments.md) for the observations and their evidence limits.
 
+Phase 3D adds a deterministic travel-requirements schema and merge service. It validates partial trip details, reports missing mandatory fields, and merges or clears optional preferences. This layer is independent of the agent and ADK session state; Phase 3E integration is not included.
+
 ## Requirements
 
 - Node.js 24.13 or newer

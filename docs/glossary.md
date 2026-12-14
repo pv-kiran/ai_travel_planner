@@ -17,6 +17,34 @@
 - **Behavioral test** — A check of an agent's response to a user-like scenario.
 - **Adversarial test** — A scenario designed to pressure the system to violate an instruction.
 
+## Phase 3 terms
+
+- **Context engineering** — Selecting and organizing useful information for a model request.
+- **Prompt engineering** — Writing instructions and request wording for a model.
+- **Token / context window** — A model text unit / the per-request capacity for supplied content.
+- **Conversation history** — Earlier messages provided again as context for a later model call.
+- **Application state** — Structured information the application stores separately from the model.
+- **Context rot** — Irrelevant or stale context reducing answer quality.
+- **Session identifier** — A key that distinguishes one conversation session.
+- **Session service (`BaseSessionService`)** — ADK's abstraction for creating, retrieving, listing, and updating session records.
+- **InMemorySessionService** — ADK session storage held in process memory; not retained after process restart.
+- **Invocation** — One coordinated run of an agent.
+- **State scope** — The sharing boundary for stored values: session, user, application, or temporary.
+- **ADK Context** — Mutable run context available to eligible ADK callbacks and tools.
+- **ReadonlyContext** — Read-only invocation context, including for instruction providers.
+- **State delta** — Pending state changes associated with an execution event.
+- **InstructionProvider** — ADK type for a function that supplies instructions from `ReadonlyContext`.
+- **Output key** — `LlmAgent` option for storing its generated reply under a state key.
+- **Race condition** — Incorrect result from overlapping operations acting on stale shared state.
+- **Information extraction** — Turning user language into candidate structured values.
+- **Slot filling** — Collecting required fields that are still missing.
+- **Partial requirements** — A valid subset of the fields required for a complete trip.
+- **Cross-field validation** — Checking a rule involving multiple fields, such as distinct origin and destination.
+- **Preference clearing** — Removing one optional preference by explicitly updating it to `null`.
+- **Derived state** — A value computed from source data instead of stored independently.
+- **Conditional execution** — Running a task only after required inputs or conditions are satisfied.
+- **State invalidation** — Removing derived data when its source requirements change.
+
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.

@@ -191,3 +191,57 @@ Deterministic tests repeat known inputs and expect stable outputs, such as check
 ## Adversarial testing
 
 Adversarial testing gives the system a prompt that pressures it to break a rule. For example, ask it to invent hotels when London search returns none. Check whether the answer remains grounded in the actual tool result; do not treat one successful refusal as proof of every safety property.
+
+## Phase 3 concepts
+
+The concepts below explain the planned progression from context and sessions to state and travel requirements. Phase 3D implements only the deterministic requirements schemas and service. ADK session state, tools, and LLM integration remain future work.
+
+## Phase 3A — Context engineering
+
+**Context** is the information available to a model for one request. For example, “Goa” from earlier conversation turns may help interpret “find hotels there.”
+
+**Context engineering** is choosing and arranging useful information for the request. **Prompt engineering** focuses on instructions and wording; context engineering also considers history and state. A trip requirement object could supply the latest confirmed destination without replaying every earlier turn.
+
+**Tokens** are units used to represent text and other content to a model. A **context window** is the maximum material a model can process for one request. More history is not always better: irrelevant earlier messages consume space and can distract.
+
+An **LLM is stateless between calls by itself**: it does not automatically remember an earlier request. An application can send **conversation history** again, or provide **application state** such as a saved destination. **Memory** is information retained for later use; in this project, persistent ADK-backed memory/state is not implemented by Phase 3D.
+
+**Context writing** saves a useful fact, **selection** chooses relevant facts, **compression** summarizes them, and **isolation** keeps one user's or session's context from leaking into another. For example, store “destination: Goa,” include it in a same-session follow-up, and do not carry it into a fresh session. **Context rot** is loss of relevance or accuracy as old context grows; stale dates or a replaced destination should not override newer confirmed requirements.
+
+## Phase 3B — Sessions and events
+
+A **session** groups one conversation's state and events. A **session identifier** distinguishes it; in ADK the session is also associated with an application and user identifier. For example, two chats by the same user can have different session IDs and separate histories.
+
+An **event** is a recorded item such as user content, model output, or a tool call/result. ADK's `BaseSessionService` is the session-service abstraction; `InMemorySessionService` is a concrete implementation verified in the installed ADK 2.6.0 declarations. **Session persistence** means retaining state and events so a conversation can resume. In-memory storage can resume while the process and service instance remain alive, but it is lost on process restart.
+
+A **Runner** coordinates an agent invocation using a session service. An **invocation** is one run of the agent, often triggered by one user message; it can emit multiple events. **Resumption** loads the same app/user/session record and continues its history. A fresh session starts separately. Phase 3D does not configure a Runner or session service.
+
+## Phase 3C — Session state (conceptual for this project)
+
+**State scopes** describe how widely state is shared. ADK 2.6.0's `State` declarations identify unprefixed session state and the `app:`, `user:`, and `temp:` prefixes for application, user, and temporary scopes. For example, trip requirements belong to one session, while a user preference may be user-scoped. Temporary state is for run-local information and should not be treated as durable.
+
+ADK **Context** exposes run/session information and mutable state to eligible callbacks and tools. **ReadonlyContext** exposes a read-only view, such as for an instruction provider. The installed declarations confirm `Context.state` and `ReadonlyContext.state`; this phase does not use either API.
+
+For the planned ADK integration, the partial trip object will be stored under one nested `travelRequirements` key in session state. This keeps it separate from framework metadata and derived summaries; Phase 3D only defines the object and merge rules.
+
+A **managed state update** writes through the state object so ADK can track changes. A **state delta** is the set of pending key changes associated with an event. A **state-aware tool** reads or updates contextual state rather than relying only on explicit arguments. For example, a future requirements tool could merge a destination into `travelRequirements` and emit a state delta.
+
+**Instruction templating** inserts state values into a prompt template. A **dynamic instruction provider** is a function that builds instructions from a `ReadonlyContext`; the ADK 2.6.0 `InstructionProvider` type is declared as a function receiving that context. An **output key** is an `LlmAgent` option for saving an agent reply under a state key; its declaration is present in the installed package. These capabilities are not configured here.
+
+**State serialization** converts state to a transportable form for storage; values should be plain JSON-compatible data. **Partial updates** change selected fields while preserving others. **State validation** checks shape and business rules before writing. **State invalidation** removes or refreshes derived information when its source changes, such as clearing researched hotel results after a destination change.
+
+**Race conditions** occur when overlapping operations read the same old state and overwrite each other's updates. If two tools update preferences concurrently, one patch could erase another unless updates are coordinated or merged against the latest value. Phase 3D's pure merge is deterministic but does not provide concurrency control or persistent state.
+
+## Phase 3D — Travel requirements
+
+**Information extraction** turns statements into candidate fields. “We are two people going from Kochi to Goa” yields departure, destination, and traveller count; this phase validates supplied values but does not extract them from LLM text.
+
+**Slot filling** collects missing fields over multiple turns. A **partial requirement** may contain only a destination; a **complete requirement** has departure, destination, total budget, traveller count, and duration. `getMissingFields({ destination: 'Goa' })` reports the other four mandatory fields in stable order.
+
+**Business validation** applies product rules beyond basic types. **Cross-field validation** checks relationships between values: departure and destination must differ even after trimming and case folding. Unsupported destinations such as London remain valid requirements; dataset availability is a separate search concern.
+
+**Merge updates** preserve omitted fields and replace supplied ones. An explicit `null` preference means clear that preference; an omitted preference means preserve it. Amenity arrays are replaced, not concatenated. Invalid updates throw `ZodError` and return no partial result.
+
+**Derived state** is calculated from the current requirements rather than saved independently. Missing fields and completeness in `getTravelRequirementsSummary` are derived from validated values. This keeps the schema as the **single source of truth** and avoids stale booleans or field lists.
+
+**Conditional execution** runs a later action only when its prerequisites are met. For example, a future trip-planning step should wait until required fields are complete, while an individual flight search can still use its own route arguments without a complete trip object. Phase 3D supplies the completeness check but does not orchestrate tools or searches.

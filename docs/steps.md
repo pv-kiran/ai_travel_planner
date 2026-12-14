@@ -120,3 +120,28 @@ The experiment procedure was to run the prompts in ADK Dev UI, inspect available
 ### Key lessons
 
 Runtime schema validation checks allowed argument shapes and values; it cannot prove that the model chose the right city or filter. Argument accuracy is about the call matching the request. Response grounding is about the final answer matching the tool result. Multiple calls do not by themselves prove parallel execution, and conversational recall does not imply explicit application-managed state.
+
+## Phase 3D - Travel requirements foundation
+
+We implemented the deterministic foundation for collecting, validating, merging, and inspecting trip requirements. It does not use ADK Context, session state, an LLM, or FunctionTools. This provides small testable business logic before the later integration phase.
+
+- `src/schemas/travel-requirements.schema.ts` defines strict preference, complete requirement, partial requirement, and update schemas. All numbers are finite; positive numeric rules use `.refine()` to keep the existing Gemini `exclusiveMinimum` compatibility strategy. The schemas trim text, accept unsupported city names, and reject a route whose endpoints match after trimming and case folding.
+- `src/types/travel-requirements.ts` derives `TravelPreferences`, `TravelRequirements`, `PartialTravelRequirements`, `TravelPreferencesUpdate`, and `TravelRequirementsUpdate` from the Zod schemas with `z.infer`.
+- `src/services/travel-requirements.ts` exports `mergeTravelRequirements`, `getMissingFields`, `isTravelRequirementsComplete`, and `getTravelRequirementsSummary`. These are deterministic functions with no external dependencies.
+- `tests/travel-requirements.test.mjs` uses the existing Node test runner and covers schema validation, route rules, merge/clear behavior, immutability, completeness, and summary results.
+- `docs/architecture.md` diagrams the validation/merge path and shows context, sessions, and state scopes as conceptual or future integration diagrams.
+
+### Error and update contracts
+
+The service uses Zod's standard parse behavior: invalid inputs throw `ZodError`. A merge validates existing state, the update, and the merged result before returning; therefore callers never receive a partially applied result. Omitted fields preserve current values, supplied values replace them, and a preference set to `null` is deleted. Arrays are replacement values. A preferences object with no keys is rejected even if a core field is also present, so updates have one consistent rule: every supplied nested preferences patch must contain at least one preference field.
+
+`getMissingFields` validates its partial input and returns the five mandatory field names in fixed order. `isTravelRequirementsComplete` returns `false` for invalid or incomplete values. The summary returns a validated copy and derives missing fields and completeness instead of persisting duplicate state.
+
+### Important findings and scope
+
+- Destination validity is independent of dataset coverage: London passes requirements validation even though the mock search data has no London records.
+- The full trip budget is total INR for all travellers; the preferences retain the distinct per-person or per-room meanings of the Phase 2 filters.
+- Null clearing applies only to optional preferences. Null mandatory values and a null preferences object are invalid.
+- The later ADK integration is planned to store one nested `travelRequirements` object in in-memory session state. No session service or state integration was added in Phase 3D.
+- Phase 3A–3C material in `docs/concepts.md` explains context, sessions, and state scopes. Any ADK API names documented there were checked against the installed 2.6.0 declarations; the diagrams are explanatory, not claims of Phase 3D integration.
+- No live Gemini or Dev UI experiment was performed for Phase 3D. Automated results are recorded only after running the local validation commands.
