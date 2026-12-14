@@ -257,3 +257,36 @@ The project owner reports completing these eight experiments in ADK Dev UI using
 The eight outcomes above are **user-reported live Gemini behavioral observations**, not independently executed tests. They complement but do not replace the deterministic Node test suite. In particular, the multiple-specialist result is not evidence of concurrent execution, and the observability result supplies no quantitative performance data. No additional live Gemini request was made for this documentation phase.
 
 **Phase 4F documentation validation:** `npm test` passed all **108 tests** (zero failures); `npm run typecheck` passed; `git diff --check` passed. No production implementation, dependencies, or automated tests were changed. These automated checks do not independently verify the eight user-reported live outcomes.
+
+## Phase 5B deterministic ADK Workflow
+
+### Installed API inspection
+
+The installed `@google/adk` 2.6.0 declarations and runtime were inspected before coding. `Workflow`, `node`, `START`, and `NodeContext` are public exports. A static workflow uses `new Workflow({ name, edges: [[START, nodeA, nodeB]] })`; `edges` and `dynamicEntry` are mutually exclusive. `node(handler, options)` wraps a plain TypeScript handler `(context, input)`. Node options support Zod `inputSchema` and `outputSchema`. `Runner` accepts a Workflow directly as its root, but uses its normal session/invocation/event lifecycle.
+
+ADK calls Zod `parse()` at a node boundary, forwards normalized parsed values, and wraps schema errors as `NodeSchemaValidationError` with node name and input/output direction. The declarations also accept GenAI schemas; this workflow uses Zod schemas. The first node's input schema checks non-empty JSON text from Runner. Its output schema applies the existing complete requirements schema to the decoded object. The final node's output schema validates the combined result and its nested search inputs. This uses separate transport and domain contracts and does not duplicate requirements parsing.
+
+The implementation was cross-checked with the official [ADK graph workflow guide](https://google.github.io/adk-docs/graphs/) and [google/adk-js workflow source](https://github.com/google/adk-js/tree/main/core/src/workflow). The installed 2.6.0 package is authoritative for the runtime behavior reported here. ADK emitted an experimental `Workflow` warning during the automated run; the API worked in the tests, but may change in future versions.
+
+### Deterministic execution observations
+
+The actual `Runner` ran the three-node graph with in-memory session infrastructure. The returned events showed `validate_travel_requirements`, `prepare_research_inputs`, then `return_research_preparation`. Valid input was trimmed and normalized, zero-valued filters survived, omitted preferences remained omitted, unsupported destination `London` was accepted, and the total budget remained only in `requirements`. No search functions, specialist agents, or models were invoked.
+
+Incomplete and invalid requirements rejected at the validation node's output schema; identical departure/destination was rejected; malformed JSON failed in the decode node. Invalid invocations did not emit the terminal success output. Separate invocations returned their own destinations and budgets without reusing stale outputs. Pure mapping checks confirmed that input requirements and preference arrays were not mutated or shared with returned arrays.
+
+Example complete requirements:
+
+```json
+{
+  "departure": "Kochi",
+  "destination": "Goa",
+  "totalBudget": 25000,
+  "travellers": 2,
+  "durationDays": 3,
+  "preferences": {"maxFlightStops": 0, "maxHotelPricePerNight": 3000, "maxActivityPricePerPerson": 0}
+}
+```
+
+The final output preserved those requirements and produced `flightInput: { from: "Kochi", to: "Goa", maxStops: 0 }`, `hotelInput: { city: "Goa", maxPricePerNight: 3000 }`, and `activityInput: { city: "Goa", maxPricePerPerson: 0 }`.
+
+**Phase 5B validation:** `npm test` passed all **118 tests**: 108 baseline tests plus 10 graph workflow tests, with zero failures. `npm run typecheck` passed. `git diff --check` was run after implementation and documentation changes. Tests use no live model/API calls; the workflow is standalone and not registered with the production agent.

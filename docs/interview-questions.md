@@ -54,3 +54,10 @@
 44. What can the eight user-reported Phase 4F passes establish, and what remains unknown without traces?
 45. Why does invoking all three AgentTools not establish that their executions were concurrent?
 46. Which Phase 4 limitations motivate structured contracts and graph orchestration in Phase 5?
+
+47. How does deterministic orchestration differ from agentic orchestration in this project?
+48. What does a directed edge mean in the research-preparation graph, and how is the first node triggered?
+49. How does ADK 2.6.0 validate a node's input and output schemas, and how does that differ from application parsing?
+50. Why does the Runner workflow receive JSON text even though the workflow validates a structured requirements object?
+51. What events and output result does the ADK graph runtime expose, and what happens when a node schema fails?
+52. Why is this Phase 5B graph neither parallel research nor a complete trip-planning workflow?

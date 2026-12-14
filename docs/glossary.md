@@ -113,6 +113,32 @@
 - **Reliability and performance work** — Planned Phase 6 improvements for errors, observability, and efficiency.
 - **Systematic agent evaluation** — Planned Phase 7 evaluation of routing, grounding, and overall behavior.
 
+## Phase 5 terms
+
+- **Workflow** — Steps plus their execution dependencies.
+- **Orchestration** — Choosing and scheduling workflow steps.
+- **Agentic orchestration** — LLM-selected actions; not used inside the Phase 5B graph.
+- **Deterministic orchestration** — Fixed code-defined execution order, as in Phase 5B.
+- **Hybrid orchestration** — A workflow mixing fixed control flow and model decisions.
+- **Sequential / parallel execution** — Ordered steps / concurrent independent work.
+- **Task dependency** — A later step needs an earlier step's result.
+- **Conditional edge** — A graph connection followed only for a matching route.
+- **Workflow state** — Data made available during workflow execution; Phase 5B passes node outputs and writes no session state.
+- **Fan-out / fan-in** — Starting multiple branches / synchronizing their results.
+- **Graph** — Nodes joined by directed edges.
+- **Node** — One executable workflow operation.
+- **Edge** — A directed transition between nodes.
+- **START / terminal node** — The graph entry sentinel / a node with no outgoing edge.
+- **DAG** — Directed acyclic graph; the Phase 5B chain has no cycle.
+- **Graph execution engine** — ADK runtime that schedules graph nodes and forwards outputs.
+- **Join node** — A node that waits for its predecessor branches; planned for later research orchestration.
+- **ADK `Workflow`** — ADK 2.6.0 graph runtime node, runnable as a `Runner` root.
+- **`node()`** — ADK helper that wraps a TypeScript function as a workflow node.
+- **`NodeContext`** — Node-scoped access to input execution, state, event emission, and child-node execution.
+- **Input/output contract** — Zod schema describing node input or result shape.
+- **Node schema validation error** — ADK wrapper for a failed Zod node input/output schema parse.
+- **Research preparation output** — Validated trip requirements plus flight, hotel, and activity search inputs for one execution.
+
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.

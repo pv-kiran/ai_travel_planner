@@ -24,6 +24,15 @@ Phase 4E turns the production `travel_assistant` into an intake agent. It keeps 
 
 Phase 4F records eight user-reported ADK Dev UI experiments for specialist delegation, state-aware and independent searches, clarification, grounding, unnecessary delegation, and observability. The user reported all eight as passing; no exact traces, arguments, transcripts, timing, model-call counts, or evidence of concurrent AgentTool execution were supplied. The deterministic test suite remains separate from these live observations. Phase 4 is complete; graph-based research orchestration is planned for Phase 5.
 
+Phase 5B adds a standalone deterministic ADK `Workflow`: it validates JSON-encoded complete trip requirements, prepares flight, hotel, and activity search inputs, and returns a validated structured result. It runs through ADK `Runner` with in-memory session infrastructure and uses no LLM, search service, specialist, or session-state writes. It is not registered with the production agent. The workflow requires the input message to contain JSON text for a complete requirements object.
+
+```powershell
+npm test
+npm run typecheck
+```
+
+The workflow's deterministic Runner tests are included in `npm test`; they do not make Gemini requests.
+
 ## Requirements
 
 - Node.js 24.13 or newer

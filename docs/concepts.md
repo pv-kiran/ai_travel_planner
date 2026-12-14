@@ -357,3 +357,33 @@ Nested execution adds another model run and Runner/session setup to the root req
 Phase 4A–4C introduced specialization, communication, delegation choices, responsibility boundaries, least privilege, and the planned architecture. Phase 4D implemented fresh specialist factories, each with one domain search tool. Phase 4E composed them using AgentTool under the intake root. Phase 4F records selected live behavior observations. Current production composition is in `agent.ts` and `src/agents/travel-intake.agent.ts`; specialist factories are in `src/agents/flight.agent.ts`, `hotel.agent.ts`, and `activity.agent.ts`.
 
 Phase 5 graph orchestration and structured specialist contracts are planned, not implemented. Phase 6 reliability/performance work and Phase 7 systematic behavior evaluation are also planned. The existing AgentTool composition does not establish concurrent execution.
+
+## Phase 5A — Workflow and orchestration concepts
+
+A **workflow** is a defined set of steps and their dependencies. **Orchestration** decides which step runs next and passes data between steps. A travel research workflow could validate requirements before preparing domain search inputs. In this project the deterministic preparation workflow is implemented in `src/workflows/research-preparation.workflow.ts`; specialist research orchestration is not.
+
+**Agentic orchestration** lets a model choose actions; **deterministic orchestration** follows fixed program logic; **hybrid orchestration** combines both. Phase 4's root model chooses whether to delegate, while Phase 5B's graph always runs the same three preparation nodes in order. The graph itself makes no model calls.
+
+**Sequential execution** runs a step after its predecessor completes. **Parallel execution** runs independent tasks concurrently. **Task dependency** means a later step needs an earlier step's output: preparation needs validated requirements. Phase 5B is sequential; future flight, hotel, and activity research may be independent, but this phase does not run it.
+
+**Conditional execution** follows a route only when a condition matches. Phase 5B has no conditional edge. **Workflow state** is data available to workflow nodes; these nodes pass outputs along the graph and do not write ADK session state.
+
+**Fan-out** starts multiple downstream branches; **fan-in** waits for branches and combines results. A **join node** is a fan-in synchronization point. Phase 5B has neither; a future complete research graph may fan out to specialists and join their results. No `JoinNode` is used here.
+
+## Phase 5B — ADK graph workflow
+
+A **graph** is nodes connected by directed edges. A **directed graph** describes which node can lead to another. A **DAG** is a directed acyclic graph; the Phase 5B chain is a simple DAG with no loops. The workflow is built in `src/workflows/research-preparation.workflow.ts`.
+
+A **node** is one operation, such as parsing requirements. An **edge** carries execution from a completed node to a dependent node. The special **entry point** `START` passes the initial Runner input to the first node. The **exit** is a terminal node with no outgoing edge; here it validates and emits the structured result. Example: `START → validate → prepare → return`.
+
+**Data flow** is the movement of one node's output into the next node's input. ADK's graph engine schedules the declared nodes and emits output events; the application does not simulate the graph with a hand-written sequential runner. In Phase 5B, each node event carries the output used by the next step.
+
+An **ADK `Workflow`** is the graph-backed runtime node. In installed ADK 2.6.0 it is public from `@google/adk`, and a `Runner` can run it directly. `Workflow` accepts either static `edges` or an imperative `dynamicEntry`, not both. This project uses static edges.
+
+The public **`node()` abstraction** wraps a plain function. Its TypeScript handler receives `(context, input)`. **`NodeContext`** exposes invocation/session details, delta-aware state, event emission, and child-node execution. Our deterministic handlers need no session writes and do not call child nodes. Their actual implementation is in `src/workflows/research-preparation.nodes.ts`.
+
+An **input contract** says what a node accepts; an **output contract** says what it produces. ADK's Zod `inputSchema` and `outputSchema` parse at node boundaries. The validation node accepts non-empty JSON text as Runner transport input, then its output schema reuses `travelRequirementsSchema` to validate and normalize the decoded requirements. The terminal output schema reuses the three existing search schemas. See `src/schemas/research-preparation.schema.ts`.
+
+The actual **execution lifecycle** is: caller creates a session and Runner, sends JSON text as a user message, Runner runs the Workflow, ADK schedules nodes over static edges, each node's output becomes the next node's input, and the terminal output appears in emitted events. Invalid node input/output raises `NodeSchemaValidationError`; a thrown node failure rejects the invocation. Tests in `tests/research-preparation-workflow.test.mjs` exercise the installed runtime with `InMemorySessionService` and no model.
+
+The workflow requires a JSON-encoded complete requirements object in the Runner message. It returns validated `requirements`, `flightInput`, `hotelInput`, and `activityInput`. These are invocation outputs, not session state. It does not run searches or contact Gemini. Graph execution, schema parsing, and event behavior documented here were checked against the installed 2.6.0 package; they are not inferred from Python ADK examples.

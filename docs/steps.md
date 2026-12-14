@@ -337,3 +337,52 @@ The implementation references were checked against the repository. Phase 4's cur
 Documented limitations include natural-language specialist outputs, possible information loss across agent layers, state propagation and incomplete context isolation, hidden child events in the parent event stream, ambiguous empty AgentTool errors, extra model work, process-local session storage, and unverified parallel execution. Planned phases: Phase 5 structured contracts and graph orchestration; Phase 6 reliability, observability and performance; Phase 7 systematic behavioral evaluation.
 
 No production implementation, dependency, model setting, or automated test was modified for Phase 4F. `npm test` passed all 108 tests, `npm run typecheck` passed, and `git diff --check` passed; details are in `docs/experiments.md`.
+
+## Phase 5A - Workflow and orchestration foundations
+
+### What and why
+
+We studied workflows as named steps with dependencies. We distinguished deterministic orchestration (fixed program order), agentic orchestration (LLM-selected actions), and hybrid orchestration. We also covered sequential and parallel execution, conditional routing, workflow data, fan-out, fan-in, and join nodes.
+
+### How it applies here
+
+Phase 5B uses deterministic sequential orchestration to prepare search inputs. Validating requirements must happen before mapping them. Flight, hotel, and activity searches may be independent later, but this workflow does not execute them.
+
+### Relevant files and validation
+
+- `docs/concepts.md` - concise concepts and examples.
+- `docs/glossary.md` - orchestration terms.
+- `docs/architecture.md` - current preparation graph and planned research graph.
+
+Phase 5A is conceptual; it introduced no separate runtime code or test.
+
+## Phase 5B - First deterministic ADK graph workflow
+
+### What and why
+
+We implemented a standalone ADK `Workflow` with three deterministic nodes: validate complete travel requirements, prepare the three domain search inputs, and return the validated output contract. This teaches the installed graph runtime before adding LLM or specialist execution.
+
+### How it works
+
+The workflow is a static edge chain: `START → validate → prepare → return`. `Runner` accepts the `Workflow` as its root and needs an in-memory session for event/invocation handling. Its user message carries the complete requirements as JSON text. The validation node decodes the text; ADK validates its output with the existing `travelRequirementsSchema`, applying trims and cross-field checks. The preparation node maps only supplied preferences (including zero) into the existing input field names. The final node applies the output schema, which embeds the existing flight, hotel, and activity search schemas.
+
+The output retains the full requirements, including total budget, but does not convert total budget into a search price filter. The graph performs no search, specialist call, session-state write, or model request.
+
+### Implementation and test files
+
+- `src/workflows/research-preparation.workflow.ts` - fresh static Workflow factory and edge chain.
+- `src/workflows/research-preparation.nodes.ts` - JSON transport validation node, deterministic preference mapping, and structured return node.
+- `src/schemas/research-preparation.schema.ts` - strict output schema composed from existing schemas and its inferred TypeScript type.
+- `src/schemas/travel-requirements.schema.ts` - reused complete requirements contract; unchanged.
+- `src/schemas/flight-search.schema.ts`, `hotel-search.schema.ts`, `activity-search.schema.ts` - reused domain input contracts; unchanged.
+- `tests/research-preparation-workflow.test.mjs` - actual ADK Runner/Workflow runtime tests, event order, output data, failures, no mutation, and repeat executions.
+
+### Verified API and validation
+
+Installed ADK 2.6.0 publicly exports `Workflow`, `node`, `START`, and `NodeContext`. `Workflow` accepts either static `edges` or `dynamicEntry`; this phase uses `edges: [[START, nodeA, nodeB, nodeC]]`. A node handler has the TypeScript signature `(context, input)`. Runner can use Workflow directly as its root.
+
+The node-level JSON string `inputSchema` validates the Runner transport value. The validation node's `outputSchema` validates and normalizes decoded requirements with the reusable complete schema. ADK's Zod boundary parse forwards parsed output and wraps failures as `NodeSchemaValidationError`. The final output schema ensures the combined result validates its nested domain inputs. This separates input transport checking from domain validation without parsing the same contract twice.
+
+Runner events showed the three nodes in the declared order. Invalid requirements rejected with a node schema error, malformed JSON failed during decoding, and neither produced a final output event. The workflow graph contains only function-backed nodes, so no model was called.
+
+`npm test` passed **118 tests** (108 baseline plus 10 new workflow tests). `npm run typecheck` and `git diff --check` passed. No live Gemini request was made. The API review used installed ADK declarations/runtime and the official [graph workflow guide](https://google.github.io/adk-docs/graphs/) and [TypeScript source](https://github.com/google/adk-js/tree/main/core/src/workflow).

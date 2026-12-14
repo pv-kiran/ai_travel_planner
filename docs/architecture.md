@@ -513,3 +513,55 @@ The owner reported all eight Phase 4F Dev UI scenarios as passing. This is user-
 Known limitations: specialist results are natural-language text rather than validated output objects, so information may be lost between response layers; AgentTool does not guarantee full context isolation and eligible child state deltas may propagate; child events are not directly emitted in the parent Runner stream; an empty result can ambiguously signal execution failure; nested calls add model work and may add latency/cost; session persistence remains in-memory; and the selected live scenarios do not cover all requests.
 
 Planned follow-up: Phase 5 addresses structured outputs, communication contracts and graph orchestration; Phase 6 addresses reliability, error handling, observability and performance; Phase 7 addresses systematic routing, grounding and agent-behavior evaluation. These improvements are not implemented here.
+
+## Phase 5A: orchestration concepts
+
+Orchestration defines which steps run, in what order, and how outputs reach dependent steps. Agentic orchestration lets an LLM choose steps; deterministic orchestration follows fixed code and graph edges; hybrid orchestration combines both. The Phase 5B preparation graph is deterministic. It has a dependency chain, no conditional edge, no fan-out/fan-in, and no LLM decision.
+
+## Phase 5B: implemented research preparation graph
+
+The standalone workflow accepts a complete `TravelRequirements` value serialized as JSON text in a Runner user message. The first node decodes the text and validates the decoded object against `travelRequirementsSchema` using its output schema. The second node maps validated values into the three existing search input shapes. The last node applies `researchPreparationOutputSchema`, which reuses all three search schemas, and emits the validated result. The total trip budget is retained in `requirements` and is never mapped to a domain price limit.
+
+```mermaid
+flowchart LR
+  S[START] --> V[Validate complete requirements]
+  V --> P[Prepare flight hotel activity inputs]
+  P --> O[Validate and return structured output]
+```
+
+```mermaid
+flowchart TD
+  R[JSON text from Runner message] --> J[JSON decode]
+  J -->|travelRequirementsSchema| T[Validated and normalized requirements]
+  T --> F[flightSearchSchema: from/to/optional flight preferences]
+  T --> H[hotelSearchSchema: city/optional hotel preferences]
+  T --> A[activitySearchSchema: city/optional activity preferences]
+  T --> O[researchPreparationOutputSchema]
+```
+
+```mermaid
+flowchart LR
+  C[Complete validated travel requirements] --> W[Phase 5B preparation Workflow]
+  W -->|prepared flightInput| F[Future flight research]
+  W -->|prepared hotelInput| H[Future hotel research]
+  W -->|prepared activityInput| A[Future activity research]
+  F --> J[Planned graph orchestration and join]
+  H --> J
+  A --> J
+  J --> I[Planned itinerary/research response]
+```
+
+The last diagram is planned future work after the Phase 5B output; no research nodes or join are implemented.
+
+### Installed ADK 2.6.0 API and execution findings
+
+- `Workflow`, `node`, `START`, and `NodeContext` are public exports from `@google/adk`. `WorkflowConfig` takes exactly one of `edges` or `dynamicEntry`; this implementation uses static edges. A chain is expressed as `edges: [[START, validateNode, prepareNode, returnNode]]`.
+- `node(handler, options)` wraps a plain TypeScript function. The handler signature is `(context: NodeContext, input)`. `NodeContext` exposes invocation/session information, delta-aware `state`, `emit`, `output`, `route`, and `runNode`; these nodes do not write state or call `runNode`.
+- `BaseNode` supports Zod or GenAI schemas for `inputSchema` and `outputSchema`. This workflow uses Zod; in ADK 2.6.0 its node boundary calls Zod `parse`, returns normalized parsed data, and wraps failures as `NodeSchemaValidationError` with the node name and input/output direction.
+- The first node's input schema checks that Runner delivered non-empty JSON text. Its output schema reuses `travelRequirementsSchema` to validate and normalize the decoded object. The terminal `researchPreparationOutputSchema` validates the combined output, including its nested flight, hotel, and activity input schemas. The search schemas are applied once at that output boundary rather than parsed again in the preparation node.
+- `Runner` accepts a `Workflow` directly as its root. The workflow still uses a session service and a session for invocation/event handling; the tests use `InMemorySessionService`. No LLM is involved because all graph nodes are deterministic function nodes.
+- The Runner emits node output events. Tests confirm the event authors appear in validation, preparation, and return order. Invalid requirements reject through Runner as node schema errors; malformed JSON rejects from the decode node; neither produces a terminal success output.
+
+The API was checked against installed declarations and runtime under `node_modules/@google/adk/dist/types/workflow/` and `dist/esm/workflow/`. Official references: [ADK graph workflows](https://google.github.io/adk-docs/graphs/) and [google/adk-js workflow source](https://github.com/google/adk-js/tree/main/core/src/workflow). The installed package is the authority for this project's 2.6.0 behavior; the public docs and repository main branch may evolve.
+
+This workflow produces per-execution outputs only. It does not write `travelRequirements` or any research data to session state, call search services, contact Gemini, run specialist agents, execute branches in parallel, or create an itinerary.
