@@ -298,7 +298,7 @@ A **single-agent system** has one agent handle a request; a **multi-agent system
 
 A **root agent** starts an ADK agent tree; a **sub-agent** is attached below a parent. A **factory** creates a configured instance. Phase 4D factories return fresh standalone agents. ADK 2.6.0 assigns parent ownership when a parent is constructed with sub-agents and rejects an agent instance that already has a parent. No composition is performed in this phase.
 
-**Agent communication** passes task input or results between agents. **Delegation** assigns work to another agent; a **handoff** transfers control in an agent tree. **Agent-as-Tool** exposes an agent through a tool interface. These are finalized future decisions, not implemented behavior. For example, a future root may invoke a flight specialist for route research.
+**Agent communication** passes task input or results between agents. **Delegation** assigns work to another agent; a **handoff** transfers control in an agent tree. **Agent-as-Tool** exposes an agent through a tool interface. During Phase 4D these were future design decisions; Phase 4E now implements AgentTool delegation. For example, the intake agent calls `flight_agent` with a focused route request. Handoffs remain unimplemented.
 
 A **supervisor-worker pattern** has a coordinator assign focused tasks and combine results. **Agent routing** chooses the recipient: deterministic routing uses fixed rules, while LLM-based routing asks a model to choose. Phase 4D adds no routing or coordinator.
 
@@ -314,4 +314,24 @@ The finalized design uses Agent-as-Tool for conversational delegation and a grap
 
 An **agent-level test** checks configuration and runtime execution. Here, a real ADK Runner and FunctionTool run with a scripted model, verifying events, results, and state preservation. It does not verify live Gemini tool choice, argument extraction, clarification quality, domain adherence, or grounding. Multi-agent systems can divide work and run independent tasks concurrently, but add routing, communication, context, and failure-handling complexity.
 
-Phase 4D implements standalone specialists and deterministic tests only. Agent-as-Tool delegation and graph orchestration remain planned.
+Phase 4D added standalone specialists and deterministic tests. Phase 4E integrated them using AgentTool. Graph orchestration remains planned for Phase 5.
+
+## Phase 4E — AgentTool delegation
+
+An ADK **AgentTool** wraps a `BaseAgent` so the parent model can invoke it as a tool. A **FunctionTool** calls a bounded code function; an AgentTool runs another agent, which may call its own FunctionTools. Here, the root invokes `hotel_agent` with `{ request: "Search hotels in Delhi under INR 2,100 per room per night." }`.
+
+**Nested agent invocation** means the parent Runner executes the AgentTool, which creates a child Runner and runs the specialist. The wrapped agent's `name` and `description` become the tool declaration. Without an agent `inputSchema`, ADK 2.6.0 declares one required string field named `request`.
+
+**Conversational delegation** passes a focused task to a specialist while the intake agent remains responsible for the user conversation. The intake agent passes the explicit city, route, and applicable filters in the request. Multiple specialists may be invoked for one request; this does not establish that their executions are parallel.
+
+**Context propagation** is information ADK deliberately copies between parent and child execution. In 2.6.0, AgentTool creates a new in-memory child session with the same app and user identifiers, copies public non-temporary parent state, and merges qualifying child state deltas into the parent tool context. **Context isolation** is not automatic: although parent conversation events and the dynamic root instruction are not forwarded in the child prompt, copied state is visible to child tools. Tests confirmed the child request contains the delegated message only and can read copied state through Context.
+
+The child receives a **separate invocation and session ID**, not the parent's event history. The child model sees the request string as its user message. Parent state such as `travelRequirements` exists in the child session, but these static specialist instructions do not render it into the model prompt; the intake agent therefore passes relevant values explicitly.
+
+**Agent result handling** returns the child's last content as the AgentTool result when no output schema is configured. The specialist first sees the structured FunctionTool response and produces final text; the root then sees that text, rather than the raw structured search object or every child event. A child with no content returns an empty string.
+
+An **execution trace** from the root shows its AgentTool call and response. Nested search FunctionTool events are consumed inside the child Runner and are not yielded as root events. A **state delta** from a child can be propagated, but production search tools in this project do not mutate requirements state.
+
+ADK catches an invalid child FunctionTool call and makes the error response available to the specialist model, which can produce a handled response. In the tested nested model-failure case, the root received `{ result: "" }`; no structured error explanation was propagated. The root instructions therefore treat empty or unusable AgentTool output as delegation failure and forbid claiming research success.
+
+Nested execution adds another model run and Runner/session setup to the root request, so it can add work and latency. This phase records no latency or token measurements. Deterministic tests use scripted models to verify wiring and state behavior; actual Gemini routing, context interpretation, and user-facing behavior remain unverified.

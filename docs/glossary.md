@@ -72,7 +72,7 @@
 - **Agent communication** — Passing a task or result between agents.
 - **Delegation** — Assigning a task to another agent.
 - **Handoff** — Transferring control between agents in an agent tree.
-- **Agent-as-Tool** — A pattern where one agent invokes another through a tool interface; planned, not implemented.
+- **Agent-as-Tool** — A pattern where one agent invokes another through a tool interface; implemented here with ADK `AgentTool`.
 - **Supervisor-worker pattern** — A coordinator assigns work to focused agents and combines results.
 - **Agent routing** — Choosing which agent handles a request, using fixed rules or model decisions.
 - **Communication contract** — The agreed task input and result shape between components.
@@ -82,6 +82,19 @@
 - **Parallel execution** — Run independent tasks concurrently.
 - **Least privilege** — Give an agent only the tools needed for its assigned work.
 - **Agent-level test** — A configuration or execution test; scripted models test wiring, not live model decisions.
+
+## Phase 4E terms
+
+- **AgentTool** — ADK wrapper that invokes an agent as a tool and returns its final content to a caller.
+- **Nested agent invocation** — A parent tool call that starts a child agent Runner.
+- **Delegated request** — The task-specific string passed to an AgentTool as its `request` argument.
+- **Context propagation** — Deliberate state or data transfer between parent and child execution.
+- **Context isolation** — Restricting history or state visible to a child; AgentTool does not forward parent event history, but it copies public parent state.
+- **AgentTool response** — The wrapped specialist's final content; without an output schema, this is text.
+- **Nested execution trace** — Parent-visible AgentTool call and response; child Runner events are consumed inside AgentTool.
+- **Ephemeral child session** — The fresh in-memory session AgentTool creates for a nested invocation.
+- **State delta propagation** — Merging qualifying child state changes back into the parent tool context.
+- **Multi-agent execution overhead** — Additional model work and Runner/session setup from nested delegation; this project records no timing measurement.
 
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.

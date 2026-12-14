@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AgentTool,
   BaseLlm,
   InMemorySessionService,
   InvocationContext,
@@ -10,6 +11,7 @@ import {
   Runner,
 } from '@google/adk';
 import { rootAgent } from '../dist/agent.js';
+import { createTravelIntakeAgent } from '../dist/src/agents/travel-intake.agent.js';
 import { TRAVEL_REQUIREMENTS_STATE_KEY } from '../dist/src/constants/travel-requirements.js';
 import { travelAssistantInstructionProvider } from '../dist/src/instructions/travel-assistant.js';
 import { activitySearchTool } from '../dist/src/tools/activity-search.tool.js';
@@ -58,7 +60,9 @@ function createTestAgent(model) {
     description: rootAgent.description,
     model,
     instruction: rootAgent.instruction,
-    tools: rootAgent.tools,
+    tools: rootAgent.tools.filter(({ name }) =>
+      name === 'update_travel_requirements' || name === 'get_travel_requirements',
+    ),
   });
 }
 
@@ -103,22 +107,24 @@ const requirementsFromPrompt = (prompt) => {
   return JSON.parse(match[1]);
 };
 
-test('production agent identity, model, five tools, and dynamic provider are configured', () => {
+test('production intake agent identity, model, five tools, and dynamic provider are configured', () => {
   assert.equal(rootAgent.name, 'travel_assistant');
-  assert.equal(rootAgent.description, 'A conversational assistant that helps users discuss trip requirements.');
+  assert.match(rootAgent.description, /delegates fictional flight, hotel, and activity research/i);
   assert.equal(rootAgent.model, 'gemini-3.5-flash-lite');
   assert.equal(typeof rootAgent.instruction, 'function');
   assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
-    'search_flights',
-    'search_hotels',
-    'search_activities',
     'update_travel_requirements',
     'get_travel_requirements',
+    'flight_agent',
+    'hotel_agent',
+    'activity_agent',
   ]);
-  assert.deepEqual(
-    [flightSearchTool, hotelSearchTool, activitySearchTool, updateTravelRequirementsTool, getTravelRequirementsTool],
-    rootAgent.tools,
-  );
+  assert.ok(rootAgent.tools.slice(2).every((tool) => tool instanceof AgentTool));
+  assert.ok(rootAgent.tools.every((tool) => !tool.name.startsWith('search_')));
+  assert.deepEqual(rootAgent.tools.slice(2).map((tool) => tool._getDeclaration().name), [
+    'flight_agent', 'hotel_agent', 'activity_agent',
+  ]);
+  assert.ok(createTravelIntakeAgent().tools[2] !== rootAgent.tools[2]);
 });
 
 test('instruction provider uses only validated requirements and does not mutate state', () => {
@@ -313,10 +319,19 @@ test('Runner preserves state after rejected merged route update', async (t) => {
 });
 
 test('Runner keeps explicit independent searches separate from trip state', async (t) => {
-  const { runner, sessionService, session } = await createRunner([
-    toolCall('search_hotels', { city: 'Delhi' }),
+  const rootModel = new ScriptedLlm([
+    toolCall('hotel_agent', { request: 'Search fictional hotels in Delhi.' }),
     finalText('Here are the fictional hotel records for Delhi.'),
   ]);
+  const hotelModel = new ScriptedLlm([
+    toolCall('search_hotels', { city: 'Delhi' }),
+    finalText('The hotel search returned the Delhi records.'),
+  ]);
+  const agent = createTravelIntakeAgent({ root: rootModel, hotel: hotelModel });
+  const sessionService = new InMemorySessionService();
+  const appName = 'travel-agent-test';
+  const runner = new Runner({ appName, agent, sessionService });
+  const session = await sessionService.createSession({ appName, userId: 'user-a' });
   t.after(() => runner.close());
   await sessionService.appendEvent({
     session,
@@ -329,8 +344,13 @@ test('Runner keeps explicit independent searches separate from trip state', asyn
   const events = await invoke(runner, session, 'Find hotels in Delhi.');
   const stored = await currentSession(sessionService, session);
   assert.deepEqual(stored.state[TRAVEL_REQUIREMENTS_STATE_KEY], { destination: 'Goa' });
-  assert.ok(events.some((event) => event.content?.parts?.some((part) => part.functionResponse?.name === 'search_hotels')));
+  assert.ok(events.some((event) => event.content?.parts?.some((part) => part.functionResponse?.name === 'hotel_agent')));
+  assert.ok(events.some((event) => event.content?.parts?.some((part) => part.functionCall?.name === 'hotel_agent')));
   assert.ok(events.every((event) => !event.actions?.stateDelta?.[TRAVEL_REQUIREMENTS_STATE_KEY]));
+  assert.deepEqual(hotelModel.requests[0].contents, [
+    { role: 'user', parts: [{ text: 'Search fictional hotels in Delhi.' }] },
+  ]);
+  assert.match(rootModel.requests[0].systemInstruction, /destination.*Goa/s);
 });
 
 test('Runner applies state only within its session and user', async (t) => {

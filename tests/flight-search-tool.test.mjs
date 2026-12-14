@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FunctionTool } from '@google/adk';
+import { AgentTool, FunctionTool } from '@google/adk';
 import { rootAgent } from '../dist/agent.js';
 import { flightSearchTool } from '../dist/src/tools/flight-search.tool.js';
 import { flightSearchSchema } from '../dist/src/schemas/flight-search.schema.js';
@@ -9,14 +9,18 @@ import { searchFlights } from '../dist/src/services/flight-search.js';
 const runTool = (args) => flightSearchTool.runAsync({ args });
 const ids = (records) => records.map(({ id }) => id);
 
-test('root agent registers all three travel search tools and both requirements tools', () => {
+test('root agent registers two state tools and three specialist AgentTools', () => {
   assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
-    'search_flights',
-    'search_hotels',
-    'search_activities',
     'update_travel_requirements',
     'get_travel_requirements',
+    'flight_agent',
+    'hotel_agent',
+    'activity_agent',
   ]);
+  assert.ok(rootAgent.tools[0] instanceof FunctionTool);
+  assert.ok(rootAgent.tools[1] instanceof FunctionTool);
+  assert.ok(rootAgent.tools.slice(2).every((tool) => tool instanceof AgentTool));
+  assert.ok(!rootAgent.tools.some(({ name }) => name.startsWith('search_')));
 });
 
 test('ADK tool returns the documented structured response and matching count', async () => {

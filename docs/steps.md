@@ -239,6 +239,42 @@ Tests seed valid travel requirements in `InMemorySessionService`, run a speciali
 - The seven new tests use a scripted model for deterministic Runner behavior. They do not establish that Gemini chooses the right specialist, extracts arguments, clarifies appropriately, or follows the domain instructions.
 - Phase 4D implements standalone specialists only. Agent-as-Tool delegation, graph execution, parallel orchestration, and result aggregation remain planned.
 
+## Phase 4E - AgentTool integration
+
+### What and why
+
+We changed the production `travel_assistant` into an intake agent that keeps the trip requirement tools and delegates fictional research to the three existing specialists. This demonstrates conversational delegation while keeping each search tool inside its domain specialist.
+
+### How it works
+
+`createTravelIntakeAgent` creates fresh flight, hotel, and activity agents through their existing factories, wraps each with ADK `AgentTool`, and registers those alongside `update_travel_requirements` and `get_travel_requirements`. The root identifier remains `travel_assistant`, and `agent.ts` still exports `rootAgent` for the existing CLI entry point.
+
+The intake dynamic instruction provider remains in place. It tells the root to send each AgentTool a concise `request` string with only task-relevant fields. The AgentTool declaration uses the wrapped agent's name/description and a required string `request`, because specialists have no input schema. ADK invokes the child in a fresh in-memory session, passes the request as the child user message, and returns the child's final text to the root. Child search tool responses are structured for the specialist; without a child output schema, the root receives the specialist's final text rather than the raw search object.
+
+Parent state is copied into the child session, but parent conversation events and the root's dynamic instruction are not automatically included in the child prompt. The intake agent must include needed route/city/filter values in the delegated request. Eligible child state deltas can be merged back to the parent context. A test-only state-writing agent verified this path; the production search specialists do not write requirements state.
+
+### Implementation and test files
+
+- `src/agents/travel-intake.agent.ts` - production composition factory and test-only per-agent model injection seam.
+- `agent.ts` - preserves the exported `rootAgent` entry point while constructing the intake agent.
+- `src/instructions/travel-assistant.ts` - state-aware intake instructions and delegation/result/error rules.
+- `src/agents/flight.agent.ts`, `hotel.agent.ts`, `activity.agent.ts` - existing specialists, reused without domain/tool changes.
+- `tests/agent-tool-integration.test.mjs` - real parent/child Runner and AgentTool tests for all specialists, multiple calls, delegated task content, state/context behavior, invalid child tool arguments, and nested model failure.
+- `tests/state-aware-agent.test.mjs` and `tests/flight-search-tool.test.mjs` - updated root tool allocation assertions; focused state-flow tests use a test agent with only the two state tools, while independent hotel search now exercises the actual nested AgentTool path.
+
+### Verified ADK API and findings
+
+- `AgentTool` is publicly exported from `@google/adk`. Its constructor is `new AgentTool({ agent, skipSummarization?, includePlugins?, propagateGroundingMetadata? })`.
+- `AgentTool` retains the wrapped agent but does not assign `parentAgent` or add it to `subAgents`; the single-parent restriction applies when agents are attached through `subAgents`, not this wrapper path. The intake factory creates fresh specialists for each composition.
+- The wrapper derives its tool name and description from the wrapped agent. Its default declaration is `{ request: string }` with `request` required unless the agent has an input schema.
+- `runAsync` creates a fresh `Runner`, `InMemorySessionService`, and child session for each call. It uses the parent's app name and user ID, forwards public non-temporary state, and sends only the AgentTool request as new child user content.
+- ADK consumes nested events internally; the parent sees its AgentTool function call and function response, not the child's individual search events. Without an output schema, the AgentTool returns the child's last text content.
+- Qualifying child state deltas are merged into the parent tool context. A runtime probe verified this; production search tools make no such state writes.
+- Invalid FunctionTool arguments become a child tool error response the specialist model can handle. A thrown nested model failure produced an empty AgentTool result `{ result: "" }`, not an explicit failure object. Intake instructions treat empty output as unsuccessful delegation.
+- The installed 2.6.0 declaration/source are in `node_modules/@google/adk/dist/types/tools/agent_tool.d.ts` and `dist/esm/tools/agent_tool.js`. The official [ADK AgentTool guide](https://google.github.io/adk-docs/tools-custom/function-tools/) documents the TypeScript wrapper API; the [google/adk-js implementation](https://github.com/google/adk-js/blob/main/core/src/tools/agent_tool.ts) is the source reference. Runtime claims above were also exercised in deterministic tests.
+
+The suite preserves the 98 Phase 4D tests and adds ten AgentTool integration tests. It does not establish live Gemini routing, natural-language extraction, clarification quality, instruction adherence, or final-answer grounding. No live requests, latency measurements, token measurements, or parallel-execution claims were made.
+
 ## Phase 3G - Final review and live experiments
 
 ### What and why

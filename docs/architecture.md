@@ -368,9 +368,9 @@ flowchart LR
   S --> L
 ```
 
-## Planned Phase 4 architecture (not implemented)
+## Phase 4 architecture decisions recorded during Phase 4D
 
-Agent-as-Tool is the planned conversational delegation boundary: the root may later invoke a specialist as a bounded tool. The exact communication contract and runtime context behavior will need testing when integrated.
+Agent-as-Tool was selected in Phase 4D and is implemented in Phase 4E above. The diagram records that intended conversational delegation structure.
 
 ```mermaid
 flowchart LR
@@ -395,3 +395,76 @@ flowchart LR
   H --> C
   A --> C
 ```
+
+## Phase 4E: production intake and nested specialists
+
+The former single-agent configuration was the production `travel_assistant` with five directly registered FunctionTools. Its current name remains `travel_assistant`, and the three search tools are now only registered on their corresponding specialists.
+
+```mermaid
+flowchart LR
+  U[User] --> R[travel_assistant intake]
+  R --> M[Gemini 3.5 Flash-Lite]
+  R --> UR[update_travel_requirements]
+  R --> GR[get_travel_requirements]
+  R --> FT[flight_agent AgentTool]
+  R --> HT[hotel_agent AgentTool]
+  R --> AT[activity_agent AgentTool]
+  FT --> FS[search_flights]
+  HT --> HS[search_hotels]
+  AT --> AS[search_activities]
+  FS --> D[Fictional datasets]
+  HS --> D
+  AS --> D
+```
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant R as Intake Runner/root
+  participant T as AgentTool
+  participant C as Child Runner/specialist
+  participant F as Search FunctionTool
+  U->>R: Search task
+  R->>R: Build dynamic root instructions from validated state
+  R->>T: function call {request: task-specific text}
+  T->>C: Create fresh child session and invoke agent
+  C->>F: Search with specialist arguments
+  F-->>C: Structured mock dataset result
+  C-->>T: Child's final text response
+  T-->>R: AgentTool function response
+  R-->>U: Root final response
+```
+
+```mermaid
+flowchart LR
+  PS[Parent session state] -->|copy public non-temp state| CS[Ephemeral child session]
+  PT[Task-specific AgentTool request] --> CC[Child user message]
+  PH[Parent conversation history] -. not forwarded .-> CC
+  RI[Root dynamic instructions] -. not forwarded .-> CC
+  CS -->|tool Context can read copied state| ST[Specialist tools]
+  SD[Child non-internal, non-temp state delta] -->|merge into tool Context| PS
+  SS[Search specialists in this phase] -->|no requirements writes| SD
+```
+
+Parent requirements remain managed by the two root state tools. The AgentTool implementation copies public parent state to a new child session and merges eligible child deltas back into the parent tool context. Our production search specialists do not write requirements state; tests verify that their search runs leave `travelRequirements` unchanged. Forwarded state does not automatically appear in a specialist's prompt.
+
+```mermaid
+flowchart LR
+  FT[search FunctionTool response object] -->|child model sees structured result| SM[Specialist model]
+  SM -->|final text; no outputSchema| AR[AgentTool result string]
+  AR -->|function response| RM[Root model]
+  RM --> RF[Final root response]
+```
+
+ADK does not yield child Runner events directly as root events; the root receives its AgentTool call and response, with the response based on the child's last content. An empty child result is returned as an empty string. A nested model failure produced an AgentTool response `{result: ""}` in our runtime test, so the root instructions treat empty or unusable output as a failed delegation and must not claim research succeeded.
+
+### Verified SDK and runtime behavior
+
+- ADK 2.6.0 publicly exports `AgentTool`. Its constructor accepts `{ agent, skipSummarization?, includePlugins?, propagateGroundingMetadata? }`.
+- The wrapper retains the agent without setting `parentAgent`; it does not add the specialist to the root's `subAgents`. This AgentTool composition does not invoke the BaseAgent single-parent attachment path.
+- The tool name and description come from the wrapped agent. Without an agent `inputSchema`, its declaration uses a required string `request`; `runAsync` passes that string as the child user message.
+- Source inspection shows a fresh `InMemorySessionService` and child session per tool call, using the parent app name and user ID. Parent conversation events are not copied. Runtime tests confirmed a different child session ID, inherited requirements state, and a child prompt containing only the delegated task.
+- Child non-internal, non-`temp:` state deltas are merged into the parent tool context. A test-only state-writing child verified the resulting parent session delta. This is SDK capability; production search specialists do not write state.
+- Child events are consumed within `AgentTool`; the root receives the AgentTool response, not the child's individual search tool events.
+
+Official reference: [ADK AgentTool documentation](https://google.github.io/adk-docs/tools-custom/function-tools/) and [TypeScript implementation in google/adk-js](https://github.com/google/adk-js/blob/main/core/src/tools/agent_tool.ts). Installed package declarations and runtime are authoritative for the pinned 2.6.0 behavior in this project.

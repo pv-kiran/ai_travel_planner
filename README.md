@@ -18,7 +18,9 @@ Phase 3F Runner integration tests use ADK's `InMemorySessionService`; requiremen
 
 Phase 3G records user-reported successful ADK Dev UI experiments for the state-aware assistant. The currently configured model is `gemini-3.5-flash-lite`; it was selected before those experiments after the user's previous model reached its daily quota. The experiment notes are user-reported rather than independently repeated or accompanied by detailed traces.
 
-Phase 4D adds three independently runnable specialist agents for fictional flights, hotels, and activities. Each specialist uses the existing search FunctionTool for its domain. The production root agent remains unchanged; specialists are not yet composed or delegated to. Deterministic Runner tests use a scripted model and make no live Gemini requests.
+Phase 4D added three independently runnable specialist agents for fictional flights, hotels, and activities. At the end of that phase, the production root remained unchanged and specialists were not yet composed. Deterministic Runner tests used a scripted model and made no live Gemini requests.
+
+Phase 4E turns the production `travel_assistant` into an intake agent. It keeps the two travel-requirements tools and delegates research through three ADK `AgentTool` wrappers. Each child is run in an ephemeral in-memory session; only the delegated request is sent as child conversation content. Non-internal parent state is copied into the child context, and eligible child state deltas can be merged back. Specialists are not given the root's conversation history or dynamic instruction snapshot automatically. No live model behavior was tested.
 
 ## Requirements
 

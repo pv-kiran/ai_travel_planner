@@ -42,3 +42,9 @@
 34. What do the scripted Runner tests prove about a specialist, and what live-model behavior remains unverified?
 35. How does Agent-as-Tool delegation differ from a graph that runs independent research tasks in parallel?
 36. Why does narrow tool access support least privilege without guaranteeing context isolation?
+
+37. How does ADK `AgentTool` differ from `FunctionTool`, and how are its name and default `request` parameter determined?
+38. What conversation history and session state does ADK 2.6.0 forward into a nested agent execution?
+39. Which nested child events are visible to the parent Runner, and what does the AgentTool return?
+40. How can child state deltas reach a parent session, and why do the production search specialists leave trip requirements unchanged?
+41. How should an intake agent respond when a nested AgentTool returns empty output after a child failure?
