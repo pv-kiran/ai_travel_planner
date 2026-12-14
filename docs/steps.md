@@ -145,3 +145,31 @@ The service uses Zod's standard parse behavior: invalid inputs throw `ZodError`.
 - The later ADK integration is planned to store one nested `travelRequirements` object in in-memory session state. No session service or state integration was added in Phase 3D.
 - Phase 3A–3C material in `docs/concepts.md` explains context, sessions, and state scopes. Any ADK API names documented there were checked against the installed 2.6.0 declarations; the diagrams are explanatory, not claims of Phase 3D integration.
 - No live Gemini or Dev UI experiment was performed for Phase 3D. Automated results are recorded only after running the local validation commands.
+
+## Phase 3E - ADK state-aware travel requirements tools
+
+We added two FunctionTools that adapt the Phase 3D deterministic requirements service to ADK's session-scoped state. The production `agent.ts` remains unchanged and does not register these tools.
+
+- `src/constants/travel-requirements.ts` exports the shared, unprefixed state key `travelRequirements`.
+- `src/tools/update-travel-requirements.tool.ts` uses `travelRequirementsUpdateSchema`; ADK validates `input` before `execute`. The callback reads state through `Context.state`, treats only an absent key as `{}`, calls `mergeTravelRequirements`, derives the summary, and writes one validated value through `Context.state.set`.
+- `src/tools/get-travel-requirements.tool.ts` uses a strict empty Zod object schema and reads/validates/summarizes state without writing it.
+- `src/schemas/travel-requirements.schema.ts` adds descriptions to update parameters, including null clearing and INR semantics. Constraints and inferred update types are unchanged.
+- `tests/travel-requirements-tools.test.mjs` uses actual `FunctionTool`, `Context`, `InvocationContext`, `PluginManager`, `createEvent`, and `InMemorySessionService`. The tests execute tools directly, inspect state deltas, append events through the service, and read state back in later contexts. They do not execute a full Runner lifecycle or call Gemini.
+
+### Verified ADK 2.6.0 behavior
+
+The installed `ToolExecuteFunction` declaration is `(input, toolContext?: Context) => Promise<unknown> | unknown`. `FunctionTool.runAsync({ args, toolContext })` validates Zod object parameters with `.parse()` and passes the supplied Context as the second execute argument. Context is therefore runtime-injected, not a field in the model schema.
+
+`Context.state.set(key, value)` updates the context state and its `eventActions.stateDelta`. ADK's event append path applies the delta through the session service. The tests verify that `travelRequirements` is the only update delta and that storage changes only after the test appends the event. The real service returns session copies; the tools do not mutate a retrieved session object.
+
+Invalid model arguments are rejected by `FunctionTool` and surfaced as `Error in tool '<name>': ...`, with the Zod error as the cause. Errors from merge validation and malformed stored state are caught and converted to concise tool errors. Missing runtime Context also fails instead of reporting success. `get_travel_requirements` rejects malformed stored state and records no delta.
+
+### Declaration compatibility and limits
+
+The actual ADK-generated update declaration has optional core fields, an optional nested `preferences` object, and `nullable: true` for each clearable nested preference. Positive refinements emit no `exclusiveMinimum`; the empty getter declaration has `type: OBJECT` with no properties. Runtime tests still reject unknown top-level/nested fields, invalid types, and invalid values. The installed `@google/genai` `Schema` type includes `nullable`.
+
+This verifies local ADK declaration conversion and its TypeScript shape, not acceptance by the live Gemini API. No live API call was made. Direct tests exercise real ADK tool/context/session classes and `appendEvent`, but do not verify a complete Runner-managed invocation.
+
+The two operations are designed for safe state edits: all merge validation happens before `state.set`, and a repeated null clear is idempotent. This is not a transaction or concurrency-control mechanism; concurrent updates can still require coordination in a later phase.
+
+The [official ADK state guide](https://github.com/google/adk-docs/blob/main/docs/sessions/state.md) and [TypeScript `FunctionTool` source](https://github.com/google/adk-js/blob/main/core/src/tools/function_tool.ts) were consulted alongside the installed 2.6.0 declarations and runtime. ADK documents `InMemorySessionService` for development/testing; it is in-process only and is not a multi-process persistence or concurrency solution.

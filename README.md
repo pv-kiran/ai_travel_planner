@@ -12,6 +12,8 @@ Phase 2F documents user-confirmed ADK Dev UI experiments with the existing agent
 
 Phase 3D adds a deterministic travel-requirements schema and merge service. It validates partial trip details, reports missing mandatory fields, and merges or clears optional preferences. This layer is independent of the agent and ADK session state; Phase 3E integration is not included.
 
+Phase 3E adds state-aware `update_travel_requirements` and read-only `get_travel_requirements` FunctionTools using ADK Context and session-scoped state. They are tested directly but are not registered with the production agent; that integration remains out of scope.
+
 ## Requirements
 
 - Node.js 24.13 or newer
@@ -50,6 +52,8 @@ See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/ste
 ## Official references
 
 - [ADK TypeScript quickstart](https://google.github.io/adk-docs/get-started/typescript/)
+- [ADK state guide](https://github.com/google/adk-docs/blob/main/docs/sessions/state.md)
+- [ADK TypeScript FunctionTool implementation](https://github.com/google/adk-js/blob/main/core/src/tools/function_tool.ts)
 - [Google ADK for TypeScript repository](https://github.com/google/adk-js)
 - [ADK sessions](https://google.github.io/adk-docs/sessions/)
 - [ADK event loop](https://google.github.io/adk-docs/runtime/event-loop/)

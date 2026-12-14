@@ -119,3 +119,9 @@ The user completed six targeted experiments through the ADK Dev UI. These notes 
 ## Phase 3D deterministic validation
 
 Phase 3D uses local automated tests only. No Gemini calls or Dev UI experiments are part of this phase. `npm test` passed all 66 tests, including 22 requirements tests and the existing 44 tests. `npm run typecheck` passed. The suite checks requirements schemas, merge and clearing behavior, cross-field validation, immutability, and derived summaries.
+
+## Phase 3E deterministic ADK tool/session tests
+
+`npm test` passed all 81 tests: the Phase 3D suite, all earlier tests, and 15 state-aware tool tests. `npm run typecheck` passed. `git diff --check` passed.
+
+The 15 tests directly invoke the ADK FunctionTools using real `Context` and `InMemorySessionService` instances. They verify `stateDelta`, apply it by appending a real ADK event through the service, read updated state in a new Context for the same session, and check user/session isolation. They also verify no delta on reads, malformed-state errors, absent Context errors, strict runtime validation, and declaration properties. This is not a complete Runner lifecycle test. No live Gemini API call or Dev UI experiment was performed, so Gemini API acceptance of nullable preference declarations remains unverified.

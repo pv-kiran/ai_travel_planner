@@ -245,3 +245,19 @@ A **managed state update** writes through the state object so ADK can track chan
 **Derived state** is calculated from the current requirements rather than saved independently. Missing fields and completeness in `getTravelRequirementsSummary` are derived from validated values. This keeps the schema as the **single source of truth** and avoids stale booleans or field lists.
 
 **Conditional execution** runs a later action only when its prerequisites are met. For example, a future trip-planning step should wait until required fields are complete, while an individual flight search can still use its own route arguments without a complete trip object. Phase 3D supplies the completeness check but does not orchestrate tools or searches.
+
+## Phase 3E — State-aware tool integration
+
+**Context injection** is the runtime providing a `Context` object to a tool callback separately from the model-generated arguments. For example, `FunctionTool.execute(input, toolContext)` receives the user-approved update in `input` and the current session state through `toolContext`.
+
+A **state-aware tool** reads or changes managed state through `Context.state`. `update_travel_requirements` reads and writes the session key `travelRequirements`; `get_travel_requirements` only reads it. The latter is a **read-only tool**: calling it leaves the state delta empty.
+
+A **managed state update** uses `context.state.set(key, value)` rather than mutating a retrieved `Session.state` object. ADK tracks that write in `context.eventActions.stateDelta`; the `SessionService` applies the delta when it appends the event. The automated integration test uses a real `Context`, `createEvent`, and `InMemorySessionService` to observe this path.
+
+**Atomic validation** means the update tool validates the stored value, patch, and merged result before calling `state.set`. A bad route cannot partially overwrite the previous stored value. This is tool-level validation before one state write; it does not provide transaction or concurrency guarantees across simultaneous invocations.
+
+**Idempotency** means repeating an operation has the same effect as performing it once. Re-clearing an absent preference is idempotent: the preference remains absent. Replacing a preference with the same value also leaves the same final requirements.
+
+**Session isolation** keeps unprefixed `travelRequirements` values scoped to the current session. Tests verify that another session or user reads an empty requirements object. The in-memory service retains data in process only.
+
+**Separation of business logic and runtime integration** keeps `mergeTravelRequirements` and summary validation independent of ADK. The FunctionTools adapt that service to Context and state deltas. This phase verifies direct tool execution and session-service event application; it does not test a complete `Runner` lifecycle.

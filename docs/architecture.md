@@ -210,3 +210,31 @@ flowchart LR
 ```
 
 The service does not store `missingFields` or `isComplete`; each is derived from the current requirements. Individual search functions remain independently callable and do not require a complete trip.
+
+## Phase 3E state-aware requirements tools
+
+The tools are implemented independently and are not registered with `agent.ts`. The diagram separates model arguments from runtime-injected Context. A successful update writes one state key; ADK's event/session path later applies its delta.
+
+```mermaid
+sequenceDiagram
+  participant Caller as Direct tool caller or future agent
+  participant FT as FunctionTool
+  participant C as ADK Context
+  participant S as Requirements service
+  participant SS as InMemorySessionService
+  Caller->>FT: update arguments
+  FT->>FT: Parse strict Zod update schema
+  FT->>C: Inject runtime Context separately
+  C-->>FT: Current travelRequirements or absent
+  FT->>S: Merge and validate
+  S-->>FT: Independent validated requirements
+  FT->>S: Derive summary
+  S-->>FT: requirements, missingFields, isComplete
+  FT->>C: state.set('travelRequirements', requirements)
+  C-->>FT: stateDelta recorded
+  FT-->>Caller: Structured summary
+  Caller->>SS: Append event carrying stateDelta
+  SS->>SS: Apply delta to session state
+```
+
+`get_travel_requirements` follows the read path only: it validates and summarizes the current value and makes no state write. Tests invoke actual FunctionTools with ADK `Context` and `InMemorySessionService`, then append an event with `createEvent`. These are direct tool plus session-service tests, not a complete Runner invocation. No Gemini request is made.

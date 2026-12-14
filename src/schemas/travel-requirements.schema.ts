@@ -100,14 +100,47 @@ export const travelRequirementsSchema = z
   .superRefine(addDifferentCitiesRule);
 
 const travelPreferencesUpdateFields = {
-  maxFlightPrice: finiteNonNegativeNumber.nullable().optional(),
-  maxFlightStops: z.number().finite().int().nonnegative().nullable().optional(),
-  maxHotelPricePerNight: finiteNonNegativeNumber.nullable().optional(),
-  minHotelRating: z.number().finite().min(0).max(5).nullable().optional(),
-  hotelAmenities: z.array(nonEmptyText).nullable().optional(),
-  maxActivityPricePerPerson: finiteNonNegativeNumber.nullable().optional(),
-  activityCategory: nonEmptyText.nullable().optional(),
-  maxActivityDurationHours: finitePositiveNumber.nullable().optional(),
+  maxFlightPrice: finiteNonNegativeNumber
+    .nullable()
+    .optional()
+    .describe('Optional one-way fare per person in INR; set to null to clear.'),
+  maxFlightStops: z
+    .number()
+    .finite()
+    .int()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .describe('Optional maximum stops; zero is direct; set to null to clear.'),
+  maxHotelPricePerNight: finiteNonNegativeNumber
+    .nullable()
+    .optional()
+    .describe('Optional room rate per night in INR; set to null to clear.'),
+  minHotelRating: z
+    .number()
+    .finite()
+    .min(0)
+    .max(5)
+    .nullable()
+    .optional()
+    .describe('Optional minimum rating from zero to five; set to null to clear.'),
+  hotelAmenities: z
+    .array(nonEmptyText)
+    .nullable()
+    .optional()
+    .describe('Optional amenity list, replacing the previous list; set to null to clear.'),
+  maxActivityPricePerPerson: finiteNonNegativeNumber
+    .nullable()
+    .optional()
+    .describe('Optional activity price per person in INR; set to null to clear.'),
+  activityCategory: nonEmptyText
+    .nullable()
+    .optional()
+    .describe('Optional activity category; set to null to clear.'),
+  maxActivityDurationHours: finitePositiveNumber
+    .nullable()
+    .optional()
+    .describe('Optional positive maximum duration in hours; set to null to clear.'),
 };
 
 /** A non-empty preference patch; null means remove that one preference. */
@@ -121,12 +154,16 @@ export const travelPreferencesUpdateSchema = z
 /** A non-empty patch to mandatory requirements and/or nested preferences. */
 export const travelRequirementsUpdateSchema = z
   .object({
-    departure: travelRequirementsFields.departure.optional(),
-    destination: travelRequirementsFields.destination.optional(),
-    totalBudget: travelRequirementsFields.totalBudget.optional(),
-    travellers: travelRequirementsFields.travellers.optional(),
-    durationDays: travelRequirementsFields.durationDays.optional(),
-    preferences: travelPreferencesUpdateSchema.optional(),
+    departure: travelRequirementsFields.departure.optional().describe('Optional departure city update.'),
+    destination: travelRequirementsFields.destination.optional().describe('Optional destination city update.'),
+    totalBudget: travelRequirementsFields.totalBudget
+      .optional()
+      .describe('Optional total trip budget for all travellers in INR.'),
+    travellers: travelRequirementsFields.travellers.optional().describe('Optional positive traveller count.'),
+    durationDays: travelRequirementsFields.durationDays.optional().describe('Optional positive trip duration in days.'),
+    preferences: travelPreferencesUpdateSchema
+      .optional()
+      .describe('Optional nested preference updates; null clears a preference, omitted fields are preserved.'),
   })
   .strict()
   .superRefine((update, context) => {

@@ -44,6 +44,12 @@
 - **Derived state** — A value computed from source data instead of stored independently.
 - **Conditional execution** — Running a task only after required inputs or conditions are satisfied.
 - **State invalidation** — Removing derived data when its source requirements change.
+- **Context injection** — Runtime passing Context to a tool callback separately from model arguments.
+- **State-aware tool** — A tool that reads or writes managed state through ADK Context.
+- **Read-only tool** — A tool whose execution does not create a state update.
+- **Atomic validation** — Validating the whole update before writing its result to state.
+- **Idempotency** — Repeating an operation leaves the same final state as doing it once.
+- **Business/runtime separation** — Keeping deterministic domain logic separate from ADK-specific tool and state handling.
 
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.

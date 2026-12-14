@@ -20,3 +20,9 @@
 16. Why are business validation and cross-field validation both needed for a travel route?
 17. How should omitted preferences, supplied values, and explicit `null` updates behave differently?
 18. How can concurrent state updates cause a race condition, and what does the Phase 3D merge service not solve?
+
+19. How does a TypeScript `FunctionTool` receive Context without exposing it as a model argument?
+20. What does `Context.state.set()` add to an event, and when does the session service apply it?
+21. How do a state-aware update tool and a read-only get tool differ?
+22. Why should a tool validate the existing state and full merge before recording a delta?
+23. What can direct tool/session-service tests prove, and what still requires a complete Runner lifecycle test?
