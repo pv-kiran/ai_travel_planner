@@ -12,9 +12,11 @@ Phase 2F documents user-confirmed ADK Dev UI experiments with the existing agent
 
 Phase 3D adds a deterministic travel-requirements schema and merge service. It validates partial trip details, reports missing mandatory fields, and merges or clears optional preferences independently of ADK runtime state.
 
-Phase 3E adds state-aware `update_travel_requirements` and read-only `get_travel_requirements` FunctionTools using ADK Context and session-scoped state. Phase 3F registers them with the production assistant and uses a dynamic instruction provider to expose a validated snapshot. Deterministic Runner tests exercise requirement updates and session persistence with a scripted model; live Gemini behavior remains for Phase 3G.
+Phase 3E adds state-aware `update_travel_requirements` and read-only `get_travel_requirements` FunctionTools using ADK Context and session-scoped state. Phase 3F registers them with the production assistant and uses a dynamic instruction provider to expose a validated snapshot. Deterministic Runner tests exercise requirement updates and session persistence with a scripted model. Phase 3G records the user's high-level report of expected live Dev UI behavior.
 
 Phase 3F Runner integration tests use ADK's `InMemorySessionService`; requirements persist across invocations in the same session while that service process is running. No database-backed persistence is configured. The deterministic Runner tests use a scripted model and do not verify Gemini tool selection or response quality.
+
+Phase 3G records user-reported successful ADK Dev UI experiments for the state-aware assistant. The currently configured model is `gemini-3.5-flash-lite`; it was selected before those experiments after the user's previous model reached its daily quota. The experiment notes are user-reported rather than independently repeated or accompanied by detailed traces.
 
 ## Requirements
 

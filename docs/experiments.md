@@ -140,4 +140,23 @@ These are deterministic integration observations, not live Gemini behavioral exp
 
 **Phase 3F validation:** `npm test` passed all 91 tests, including 10 Phase 3F agent/instruction/Runner tests and the 81 tests from earlier phases. `npm run typecheck` and `git diff --check` passed.
 
-No live Gemini call or ADK Dev UI experiment was performed. Phase 3G still needs to verify actual intent handling, tool selection, generated arguments, clarification behavior, response grounding, dynamic state usage, and API acceptance of the five declarations.
+No live Gemini call or ADK Dev UI experiment was performed during Phase 3F. The user later reported the Phase 3G Dev UI observations below; they were not part of the Phase 3F scripted test results.
+
+## Phase 3G user-reported Dev UI review
+
+The user reports completing the planned ADK Dev UI experiments and observing the expected agent behavior. The reported areas were:
+
+- Live tool declaration compatibility.
+- Conversational slot filling.
+- State updates and freshness.
+- Optional preference management.
+- Independent searches without automatic state modification.
+- Invalid update handling.
+- Session isolation.
+- Requirements completion and response grounding.
+
+These are user-reported, high-level observations. The review did not repeat the experiments, inspect individual traces, or receive prompts, exact arguments, response text, timings, or per-scenario evidence. No claim is made about a specific tool-call sequence or measured behavior beyond the user's stated overall result.
+
+Before the experiments, the user changed the configured model because the previous model's daily quota was exhausted. The current model is `gemini-3.5-flash-lite`, as configured in `agent.ts`. No further live Gemini requests were made for this documentation review.
+
+**Automated validation for this review:** `npm test` passed all 91 tests; `npm run typecheck` passed; `git diff --check` passed. These checks validate the repository code and documentation, not the reported live Gemini behavior.

@@ -6,7 +6,7 @@ An agent combines a model with instructions and optional capabilities. Here, `ro
 
 ## Model
 
-A model generates language from the conversation. `gemini-flash-latest` is the model name passed to the ADK agent.
+A model generates language from the conversation. The current `agent.ts` configuration passes `gemini-3.5-flash-lite` to ADK; the selected model can change while the agent's tools and instructions remain the same.
 
 ## Session
 
@@ -283,3 +283,9 @@ A **dynamic instruction provider** is a callback accepted by `LlmAgent.instructi
 **Deterministic Runner testing** runs the real ADK `Runner`, production tools, `Context`, and `InMemorySessionService` with a local scripted `BaseLlm`. A scripted response such as a fixed `update_travel_requirements` function call makes event and persistence behavior repeatable without Gemini.
 
 An **integration test** verifies components work together: the Runner executes the scripted tool call and persists its state delta. A **behavioral test** asks a live model to choose tools and extract arguments. Scripted integration tests cannot prove that Gemini will select the right tool, understand user intent, or follow the instructions; those checks are reserved for Phase 3G.
+
+## Phase 3G — Live behavioral review
+
+The user reports that ADK Dev UI experiments with the configured agent showed the expected behavior for live tool declaration use, conversational slot filling, state updates and freshness, optional preference changes, independent searches, invalid updates, session isolation, completion, and grounded responses. These are high-level user-reported observations, not results independently repeated by the reviewer.
+
+The model was changed to `gemini-3.5-flash-lite` before the experiments because the user's previous model had exhausted its daily quota. No exact prompts, tool arguments, individual event traces, response text, timings, or per-scenario evidence were supplied. The scripted Runner tests remain the reproducible integration checks; the Dev UI report is the only Phase 3G behavioral evidence.

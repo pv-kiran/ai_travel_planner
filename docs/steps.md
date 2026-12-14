@@ -188,7 +188,7 @@ ADK 2.6.0 declares `InstructionProvider` as `(context: ReadonlyContext) => strin
 
 One installed-SDK caveat: `ReadonlyContext.state` is declared as `Readonly<State>`, but the runtime getter creates a `State` wrapper over the session state, and the wrapper still exposes methods such as `set`. The provider therefore calls only `has` and `get`; a test with a real `ReadonlyContext` confirms it leaves session data unchanged. The API's read-only intent is not enforced by removing runtime mutators in this version.
 
-`agent.ts` retains `travel_assistant`, its description, and `gemini-flash-latest`, and registers exactly the five existing tool instances. The instructions define paths for general questions, independent search, explicit trip updates, preference changes, missing fields, invalid updates, explicit state retrieval, and complete requirements. A successful later tool result takes precedence over an earlier prompt snapshot. Dependent actions are performed in later model rounds, not in the same parallel call batch as an update.
+`agent.ts` retains `travel_assistant` and its description, and registers exactly the five existing tool instances. The model was `gemini-flash-latest` when Phase 3F was implemented; before Phase 3G, the user changed the configured model to `gemini-3.5-flash-lite` after the previous model's daily quota was exhausted. The test assertion and current model references now match this user-selected configuration. The instructions define paths for general questions, independent search, explicit trip updates, preference changes, missing fields, invalid updates, explicit state retrieval, and complete requirements. A successful later tool result takes precedence over an earlier prompt snapshot. Dependent actions are performed in later model rounds, not in the same parallel call batch as an update.
 
 ### Implementation and test files
 
@@ -211,3 +211,30 @@ The test-only `ScriptedLlm extends BaseLlm` supplies fixed function calls and te
 - No live Gemini or Dev UI experiment was performed. Those behavioral experiments are reserved for Phase 3G. In-memory session values do not survive process restart.
 
 The installed package declarations and runtime inspected for this phase are `agents/llm_agent.d.ts`, `agents/readonly_context.d.ts`, `runner/runner.d.ts`, `models/base_llm.d.ts`, `agents/processors/instructions_llm_request_processor.js`, and the Runner/tool execution implementation. The corresponding official references are the [ADK context guide](https://github.com/google/adk-docs/blob/main/docs/context/index.md), [TypeScript `LlmAgent` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/LlmAgent.html), [TypeScript `Runner` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/Runner.html), [instruction request processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/instructions_llm_request_processor.ts), and [Runner source](https://github.com/google/adk-js/blob/main/core/src/runner/runner.ts). The package installed in this project remains the authority for the 2.6.0 behavior described above.
+
+## Phase 3G - Final review and live experiments
+
+### What and why
+
+We recorded the user's completed ADK Dev UI checks as a final behavioral review of Phase 3. The purpose was to compare the deterministic Runner integration already tested locally with the user's live-model observations, without treating the scripted model as evidence of Gemini decision-making.
+
+### User-reported observations
+
+The user reports the expected agent behavior across live tool declaration use, multi-turn requirement collection, state updates and freshness, optional preference management, independent searches without automatic state changes, invalid update handling, session isolation, requirements completion, and grounded responses. These are high-level area-level observations; no individual prompts, tool traces, exact arguments, exact responses, or timings were supplied.
+
+The user changed the model before the experiments because the prior model's daily quota was exhausted. The configured model is now `gemini-3.5-flash-lite`. The change is preserved in `agent.ts`, and the registration test and model documentation use that same identifier. This phase did not make additional Gemini requests.
+
+### Implementation and documentation files
+
+- `agent.ts` - preserves the user-selected model configuration.
+- `tests/state-aware-agent.test.mjs` - keeps the production configuration assertion aligned with the current model; the scripted model remains test-only.
+- `docs/experiments.md` - records user-reported behavior and its evidence limits.
+- `README.md`, `docs/concepts.md`, `docs/glossary.md`, `docs/architecture.md`, `docs/interview-questions.md`, and `docs/steps.md` - summarize Phase 3 and its tested and reported boundaries.
+
+### Important limitations
+
+- The Dev UI observations are reported by the user and were not independently reproduced in this review.
+- Scripted model responses confirm Runner integration, tool dispatch, event handling, and persistence; they do not prove independent LLM intent recognition, tool selection, argument generation, or conversational policy following.
+- No serialized declaration payloads, per-tool traces, exact responses, timings, or detailed evidence were provided. The live observations do not establish those details.
+- `ReadonlyContext`'s installed runtime state wrapper exposes mutator methods despite its read-only intent; the instruction provider only calls `has` and `get`, and a real-context test verifies no mutation.
+- `InMemorySessionService` retains state only in process memory.

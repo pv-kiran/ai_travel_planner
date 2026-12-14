@@ -9,7 +9,7 @@ import { travelAssistantInstructionProvider } from './src/instructions/travel-as
 export const rootAgent = new LlmAgent({
   name: 'travel_assistant',
   description: 'A conversational assistant that helps users discuss trip requirements.',
-  model: 'gemini-flash-latest',
+  model: 'gemini-3.5-flash-lite',
   instruction: travelAssistantInstructionProvider,
   tools: [
     flightSearchTool,

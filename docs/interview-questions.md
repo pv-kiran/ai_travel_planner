@@ -32,3 +32,7 @@
 26. Why should an explicit independent-search city override the saved trip destination without updating it?
 27. What does a scripted `BaseLlm` Runner test prove, and what does it not prove about Gemini behavior?
 28. Why must a state-dependent search happen after an update result rather than in the same parallel tool batch?
+
+29. What does a user's high-level Dev UI confirmation establish, and what requires an inspected trace or recorded tool arguments?
+30. How do scripted Runner integration results differ from live model behavioral observations?
+31. Why should a model change made to work around a quota be recorded without treating it as a code-driven behavior change?

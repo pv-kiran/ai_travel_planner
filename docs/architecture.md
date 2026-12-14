@@ -310,3 +310,18 @@ sequenceDiagram
 ```
 
 The scripted model verifies Runner/tool/event/session integration and dynamic snapshot refresh on the model request after a tool call. It does not verify live Gemini intent recognition or tool argument quality.
+
+## Phase 3G reported validation boundary
+
+The user reports that live ADK Dev UI experiments showed the expected behavior across tool declarations, requirement collection and updates, preference changes, independent searches, validation errors, session isolation, completion, and grounded responses. This is a high-level report; individual calls and traces were not supplied for this review.
+
+```mermaid
+flowchart LR
+  A[Scripted Runner tests] --> B[Repeatable runtime and state integration evidence]
+  C[User-reported Dev UI experiments] --> D[High-level live behavior evidence]
+  B --> E[Phase 3 review]
+  D --> E
+  F[Unrecorded prompts, arguments, traces, timings] -. remain unknown .-> E
+```
+
+The configured model is `gemini-3.5-flash-lite`, selected by the user before the experiments after the prior model reached its daily quota. This review did not execute live model requests.

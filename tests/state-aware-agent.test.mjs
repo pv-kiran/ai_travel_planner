@@ -106,7 +106,7 @@ const requirementsFromPrompt = (prompt) => {
 test('production agent identity, model, five tools, and dynamic provider are configured', () => {
   assert.equal(rootAgent.name, 'travel_assistant');
   assert.equal(rootAgent.description, 'A conversational assistant that helps users discuss trip requirements.');
-  assert.equal(rootAgent.model, 'gemini-flash-latest');
+  assert.equal(rootAgent.model, 'gemini-3.5-flash-lite');
   assert.equal(typeof rootAgent.instruction, 'function');
   assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
     'search_flights',

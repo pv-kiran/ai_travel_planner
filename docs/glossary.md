@@ -63,7 +63,7 @@
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.
-- **Gemini** — Google's family of generative models. This phase uses `gemini-flash-latest`.
+- **Gemini** — Google's family of generative models. The current agent configuration uses `gemini-3.5-flash-lite`.
 - **Runner** — ADK component that coordinates an agent invocation and its events.
 - **Session** — One conversation record, including its events and state.
 - **Event** — A recorded message or other update emitted during a run.
