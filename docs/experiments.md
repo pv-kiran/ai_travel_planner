@@ -125,3 +125,19 @@ Phase 3D uses local automated tests only. No Gemini calls or Dev UI experiments 
 `npm test` passed all 81 tests: the Phase 3D suite, all earlier tests, and 15 state-aware tool tests. `npm run typecheck` passed. `git diff --check` passed.
 
 The 15 tests directly invoke the ADK FunctionTools using real `Context` and `InMemorySessionService` instances. They verify `stateDelta`, apply it by appending a real ADK event through the service, read updated state in a new Context for the same session, and check user/session isolation. They also verify no delta on reads, malformed-state errors, absent Context errors, strict runtime validation, and declaration properties. This is not a complete Runner lifecycle test. No live Gemini API call or Dev UI experiment was performed, so Gemini API acceptance of nullable preference declarations remains unverified.
+
+## Phase 3F deterministic agent and Runner integration
+
+**Automated observations:** `tests/state-aware-agent.test.mjs` runs the real ADK `Runner`, production tool instances, `Context`, and `InMemorySessionService` with a test-only `ScriptedLlm extends BaseLlm`. The scripted model returns fixed tool calls and final text; it makes no external model request.
+
+- Production registration has exactly five tools and preserves the agent name, description, and configured model.
+- Instruction-provider tests cover absent, partial, complete, optional-zero, malformed, and instruction-like user values. The provider uses only the shared requirements key, derives missing fields/completeness, does not mutate state (including with a real ADK `ReadonlyContext`), and excludes unrelated state keys.
+- Runner tests collect requirements over multiple invocations, verify state deltas and service persistence, update a budget without losing other fields, retrieve current requirements, clear a preference, and observe the updated prompt snapshot on the model request after a tool call in the same invocation.
+- Runner tests also verify that separate sessions/users start without another session's values, an independent Delhi hotel search preserves a saved Goa destination, and an invalid merged route leaves the prior state unchanged.
+- Generated declarations are inspected locally for all five tools: no `exclusiveMinimum`, nullable preference fields retained, optional update parameters retained, and an empty getter parameter object. Existing FunctionTool boundary tests continue to cover strict runtime validation.
+
+These are deterministic integration observations, not live Gemini behavioral experiments. They do not establish that Gemini will recognize user intent, choose the expected tool, extract arguments correctly, follow the instructions, or accept the declarations. No Dev UI/live Gemini experiment was performed in Phase 3F; these checks are reserved for Phase 3G.
+
+**Phase 3F validation:** `npm test` passed all 91 tests, including 10 Phase 3F agent/instruction/Runner tests and the 81 tests from earlier phases. `npm run typecheck` and `git diff --check` passed.
+
+No live Gemini call or ADK Dev UI experiment was performed. Phase 3G still needs to verify actual intent handling, tool selection, generated arguments, clarification behavior, response grounding, dynamic state usage, and API acceptance of the five declarations.

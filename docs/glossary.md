@@ -50,6 +50,15 @@
 - **Atomic validation** — Validating the whole update before writing its result to state.
 - **Idempotency** — Repeating an operation leaves the same final state as doing it once.
 - **Business/runtime separation** — Keeping deterministic domain logic separate from ADK-specific tool and state handling.
+- **Intent detection** — Identifying whether the user asks a general question, independent search, or trip-planning update.
+- **Conversational slot filling** — Collecting required trip fields across multiple turns.
+- **Dynamic instruction provider** — An `LlmAgent` callback that builds instructions from `ReadonlyContext`.
+- **State injection** — Making validated application state available in a model request.
+- **State freshness** — How current the requirements snapshot is relative to recent successful tool updates.
+- **Context prioritization** — Choosing an explicit current search value over a conflicting saved trip value.
+- **Scripted model response** — A deterministic test model output, such as a fixed tool call or final text.
+- **Runner integration test** — A test of ADK invocation, tool execution, events, and session persistence together.
+- **Behavioral test** — A test of a live model's tool choice, argument extraction, and instruction following.
 
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.

@@ -10,9 +10,11 @@ Phase 2C adds strict Zod schemas to validate search inputs at runtime. Phase 2D 
 
 Phase 2F documents user-confirmed ADK Dev UI experiments with the existing agent. These observations cover tool selection, result grounding, conversation context, and session isolation; no application code or custom observability/state system was added. See [the experiment record](docs/experiments.md) for the observations and their evidence limits.
 
-Phase 3D adds a deterministic travel-requirements schema and merge service. It validates partial trip details, reports missing mandatory fields, and merges or clears optional preferences. This layer is independent of the agent and ADK session state; Phase 3E integration is not included.
+Phase 3D adds a deterministic travel-requirements schema and merge service. It validates partial trip details, reports missing mandatory fields, and merges or clears optional preferences independently of ADK runtime state.
 
-Phase 3E adds state-aware `update_travel_requirements` and read-only `get_travel_requirements` FunctionTools using ADK Context and session-scoped state. They are tested directly but are not registered with the production agent; that integration remains out of scope.
+Phase 3E adds state-aware `update_travel_requirements` and read-only `get_travel_requirements` FunctionTools using ADK Context and session-scoped state. Phase 3F registers them with the production assistant and uses a dynamic instruction provider to expose a validated snapshot. Deterministic Runner tests exercise requirement updates and session persistence with a scripted model; live Gemini behavior remains for Phase 3G.
+
+Phase 3F Runner integration tests use ADK's `InMemorySessionService`; requirements persist across invocations in the same session while that service process is running. No database-backed persistence is configured. The deterministic Runner tests use a scripted model and do not verify Gemini tool selection or response quality.
 
 ## Requirements
 
@@ -53,7 +55,11 @@ See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/ste
 
 - [ADK TypeScript quickstart](https://google.github.io/adk-docs/get-started/typescript/)
 - [ADK state guide](https://github.com/google/adk-docs/blob/main/docs/sessions/state.md)
+- [ADK context and instruction provider guide](https://github.com/google/adk-docs/blob/main/docs/context/index.md)
+- [ADK TypeScript Runner API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/Runner.html)
+- [ADK TypeScript `LlmAgent` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/LlmAgent.html)
 - [ADK TypeScript FunctionTool implementation](https://github.com/google/adk-js/blob/main/core/src/tools/function_tool.ts)
+- [ADK TypeScript instruction request processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/instructions_llm_request_processor.ts)
 - [Google ADK for TypeScript repository](https://github.com/google/adk-js)
 - [ADK sessions](https://google.github.io/adk-docs/sessions/)
 - [ADK event loop](https://google.github.io/adk-docs/runtime/event-loop/)

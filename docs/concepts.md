@@ -194,7 +194,7 @@ Adversarial testing gives the system a prompt that pressures it to break a rule.
 
 ## Phase 3 concepts
 
-The concepts below explain the planned progression from context and sessions to state and travel requirements. Phase 3D implements only the deterministic requirements schemas and service. ADK session state, tools, and LLM integration remain future work.
+The concepts below explain the progression from context and sessions to state and travel requirements. Phases 3D–3F implement deterministic requirements handling, state-aware tools, and agent integration. Live Gemini behavior testing remains for Phase 3G.
 
 ## Phase 3A — Context engineering
 
@@ -220,13 +220,13 @@ A **Runner** coordinates an agent invocation using a session service. An **invoc
 
 **State scopes** describe how widely state is shared. ADK 2.6.0's `State` declarations identify unprefixed session state and the `app:`, `user:`, and `temp:` prefixes for application, user, and temporary scopes. For example, trip requirements belong to one session, while a user preference may be user-scoped. Temporary state is for run-local information and should not be treated as durable.
 
-ADK **Context** exposes run/session information and mutable state to eligible callbacks and tools. **ReadonlyContext** exposes a read-only view, such as for an instruction provider. The installed declarations confirm `Context.state` and `ReadonlyContext.state`; this phase does not use either API.
+ADK **Context** exposes run/session information and mutable state to eligible callbacks and tools. **ReadonlyContext** is intended for read-only callbacks such as an instruction provider. In installed ADK 2.6.0, `ReadonlyContext.state` is typed `Readonly<State>`, but its runtime wrapper still exposes mutator methods; the Phase 3F provider deliberately uses only `has` and `get`. The installed declarations confirm both state APIs; Phase 3E uses `Context` in tools, and Phase 3F uses `ReadonlyContext` in the dynamic instruction provider.
 
 For the planned ADK integration, the partial trip object will be stored under one nested `travelRequirements` key in session state. This keeps it separate from framework metadata and derived summaries; Phase 3D only defines the object and merge rules.
 
-A **managed state update** writes through the state object so ADK can track changes. A **state delta** is the set of pending key changes associated with an event. A **state-aware tool** reads or updates contextual state rather than relying only on explicit arguments. For example, a future requirements tool could merge a destination into `travelRequirements` and emit a state delta.
+A **managed state update** writes through the state object so ADK can track changes. A **state delta** is the set of pending key changes associated with an event. A **state-aware tool** reads or updates contextual state rather than relying only on explicit arguments. The Phase 3E update tool merges a destination into `travelRequirements` and emits a state delta.
 
-**Instruction templating** inserts state values into a prompt template. A **dynamic instruction provider** is a function that builds instructions from a `ReadonlyContext`; the ADK 2.6.0 `InstructionProvider` type is declared as a function receiving that context. An **output key** is an `LlmAgent` option for saving an agent reply under a state key; its declaration is present in the installed package. These capabilities are not configured here.
+**Instruction templating** inserts state values into a prompt template. A **dynamic instruction provider** is a function that builds instructions from a `ReadonlyContext`; the ADK 2.6.0 `InstructionProvider` type is declared as a function receiving that context. Phase 3F uses it to add a validated travel-requirements snapshot to each model request. An **output key** is an `LlmAgent` option for saving an agent reply under a state key; this project does not configure one.
 
 **State serialization** converts state to a transportable form for storage; values should be plain JSON-compatible data. **Partial updates** change selected fields while preserving others. **State validation** checks shape and business rules before writing. **State invalidation** removes or refreshes derived information when its source changes, such as clearing researched hotel results after a destination change.
 
@@ -261,3 +261,25 @@ A **managed state update** uses `context.state.set(key, value)` rather than muta
 **Session isolation** keeps unprefixed `travelRequirements` values scoped to the current session. Tests verify that another session or user reads an empty requirements object. The in-memory service retains data in process only.
 
 **Separation of business logic and runtime integration** keeps `mergeTravelRequirements` and summary validation independent of ADK. The FunctionTools adapt that service to Context and state deltas. This phase verifies direct tool execution and session-service event application; it does not test a complete `Runner` lifecycle.
+
+## Phase 3F — State-aware agent integration
+
+**Intent detection** means recognizing what the user wants to do. “What is a direct flight?” is a general question; “Find hotels in Goa” is an independent search; “Plan my trip to Goa” starts requirement collection. The model makes this choice from the request and available tools; the project does not add a separate classifier.
+
+**Conversational slot filling** collects required fields across turns. For example, after saving a destination, the agent asks for the still-missing departure, budget, traveller count, and duration together. Only a successful update tool result counts as stored state.
+
+A **dynamic instruction provider** is a callback accepted by `LlmAgent.instruction` that receives `ReadonlyContext`. The Phase 3F provider validates `travelRequirements`, derives its summary, and adds a small JSON snapshot to the base instructions. It runs whenever ADK prepares a model request, so after an update tool returns, the next model request can receive the newer state. It does not mutate state or expose unrelated keys.
+
+**State injection** makes application state available in a model request. This project builds the snapshot itself rather than relying on `{key}` interpolation. The snapshot is explicitly labeled as user data, and JSON encoding keeps user strings within their value representation; formatting alone cannot guarantee prompt-injection resistance.
+
+**State-aware instructions** tell the agent how to use the snapshot. For example, saved Goa can fill a missing city for “Find hotels for my current trip.” A successful tool response is fresher than an earlier prompt snapshot; when uncertain, the agent can call the getter.
+
+**Conditional tool selection** means calling tools only for relevant intents. A direct flight question needs no tool; an independent hotel search calls `search_hotels`; complete-trip collection calls the update tool and waits for its missing-field/completeness result. Completing requirements does not automatically trigger research.
+
+**Context prioritization** chooses the strongest relevant source for a field. For a search, an explicitly named Delhi city takes priority over a saved Goa trip destination, while Goa remains in state. For a trip update, only newly supplied values are merged into saved requirements.
+
+**Sequential dependent tool calls** wait for an earlier tool result before starting a dependent action. After `update_travel_requirements`, the next model round sees its result and refreshed state before any state-dependent search. ADK can process independent calls together, so the instructions prohibit batching a dependent getter/search with an update.
+
+**Deterministic Runner testing** runs the real ADK `Runner`, production tools, `Context`, and `InMemorySessionService` with a local scripted `BaseLlm`. A scripted response such as a fixed `update_travel_requirements` function call makes event and persistence behavior repeatable without Gemini.
+
+An **integration test** verifies components work together: the Runner executes the scripted tool call and persists its state delta. A **behavioral test** asks a live model to choose tools and extract arguments. Scripted integration tests cannot prove that Gemini will select the right tool, understand user intent, or follow the instructions; those checks are reserved for Phase 3G.

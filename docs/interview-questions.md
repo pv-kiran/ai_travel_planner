@@ -26,3 +26,9 @@
 21. How do a state-aware update tool and a read-only get tool differ?
 22. Why should a tool validate the existing state and full merge before recording a delta?
 23. What can direct tool/session-service tests prove, and what still requires a complete Runner lifecycle test?
+
+24. What does the `InstructionProvider` receive in ADK TypeScript 2.6.0, and when is it evaluated?
+25. How does the dynamic snapshot keep validated session data separate from authoritative agent instructions?
+26. Why should an explicit independent-search city override the saved trip destination without updating it?
+27. What does a scripted `BaseLlm` Runner test prove, and what does it not prove about Gemini behavior?
+28. Why must a state-dependent search happen after an update result rather than in the same parallel tool batch?

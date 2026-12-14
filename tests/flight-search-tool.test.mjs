@@ -9,11 +9,13 @@ import { searchFlights } from '../dist/src/services/flight-search.js';
 const runTool = (args) => flightSearchTool.runAsync({ args });
 const ids = (records) => records.map(({ id }) => id);
 
-test('root agent registers exactly the three travel search tools', () => {
+test('root agent registers all three travel search tools and both requirements tools', () => {
   assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
     'search_flights',
     'search_hotels',
     'search_activities',
+    'update_travel_requirements',
+    'get_travel_requirements',
   ]);
 });
 

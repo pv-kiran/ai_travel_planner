@@ -143,9 +143,9 @@ flowchart LR
   W --> M[LLM call]
 ```
 
-## Phase 3B conceptual session and event flow
+## Phase 3B session and event flow
 
-The installed ADK 2.6.0 declarations expose `Runner`, `BaseSessionService`, `InMemorySessionService`, `Session`, and `Event`. This project has not configured a custom Runner/session service for the requirements layer.
+The installed ADK 2.6.0 declarations expose `Runner`, `BaseSessionService`, `InMemorySessionService`, `Session`, and `Event`. Phase 3F uses these APIs in deterministic integration tests; the ADK Dev UI/CLI owns the development runtime.
 
 ```mermaid
 sequenceDiagram
@@ -165,9 +165,9 @@ sequenceDiagram
 
 An in-memory service retains records only for the lifetime of its process/service instance. A new session ID selects an isolated conversation; reusing the same identifiers resumes that session through a service that still has its data.
 
-## Phase 3C conceptual state scopes
+## Phase 3C state scopes
 
-ADK 2.6.0's installed `State` declarations define session values as unprefixed keys, and the `app:`, `user:`, and `temp:` prefixes for wider application, user, and temporary scopes. This phase does not read or write ADK state.
+ADK 2.6.0's installed `State` declarations define session values as unprefixed keys, and the `app:`, `user:`, and `temp:` prefixes for wider application, user, and temporary scopes. Phase 3E uses the unprefixed `travelRequirements` key.
 
 ```mermaid
 flowchart TB
@@ -213,7 +213,7 @@ The service does not store `missingFields` or `isComplete`; each is derived from
 
 ## Phase 3E state-aware requirements tools
 
-The tools are implemented independently and are not registered with `agent.ts`. The diagram separates model arguments from runtime-injected Context. A successful update writes one state key; ADK's event/session path later applies its delta.
+The tools were first implemented independently in Phase 3E, then registered with the production agent in Phase 3F. This diagram separates model arguments from runtime-injected Context. A successful update writes one state key; ADK's event/session path applies its delta.
 
 ```mermaid
 sequenceDiagram
@@ -237,4 +237,76 @@ sequenceDiagram
   SS->>SS: Apply delta to session state
 ```
 
-`get_travel_requirements` follows the read path only: it validates and summarizes the current value and makes no state write. Tests invoke actual FunctionTools with ADK `Context` and `InMemorySessionService`, then append an event with `createEvent`. These are direct tool plus session-service tests, not a complete Runner invocation. No Gemini request is made.
+`get_travel_requirements` follows the read path only: it validates and summarizes the current value and makes no state write. Phase 3E tests directly invoked FunctionTools with ADK `Context`; Phase 3F tests exercise them through `Runner` and `InMemorySessionService`. Neither test phase makes a Gemini request.
+
+## Phase 3F dynamic instruction and intent flow
+
+The instruction provider receives a read-only context and adds a validated snapshot to the base instructions each time ADK prepares a model request. State values are serialized as data and are not allowed to override authoritative instructions.
+
+```mermaid
+sequenceDiagram
+  participant U as User message
+  participant R as Runner
+  participant S as Session state
+  participant P as Dynamic instruction provider
+  participant M as Model
+  U->>R: Start invocation
+  R->>S: Load current session
+  R->>P: Invoke with ReadonlyContext
+  P->>S: Read travelRequirements
+  P->>P: Validate and derive summary
+  P-->>R: Base instructions + JSON snapshot
+  R->>M: Model request with conversation and instructions
+```
+
+```mermaid
+flowchart TD
+  U[User intent] --> I{Intent}
+  I -->|General question| G[Answer directly]
+  I -->|Independent search| S[Call relevant search tool]
+  S --> E[Keep trip state unchanged]
+  I -->|Plan or update trip| T[Call update_travel_requirements]
+  T --> C{Complete?}
+  C -->|No| Q[Ask all missing mandatory fields]
+  C -->|Yes| R[Confirm readiness for research]
+  R --> N[Do not auto-start research]
+```
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as Travel assistant
+  participant T as update_travel_requirements
+  participant S as Session state
+  U->>A: Plan a trip to Goa
+  A->>T: { destination: Goa }
+  T->>S: Merge validated destination
+  T-->>A: missingFields and isComplete=false
+  A-->>U: Ask for departure, budget, travellers, duration
+  U->>A: Kochi, INR 25,000, two people, three days
+  A->>T: Patch the four supplied fields
+  T->>S: Save merged complete requirements
+  T-->>A: missingFields=[] and isComplete=true
+  A-->>U: Confirm readiness; wait for research request
+```
+
+```mermaid
+sequenceDiagram
+  participant R as Runner
+  participant M as Scripted model in tests
+  participant A as Production-configured agent
+  participant T as FunctionTool
+  participant S as InMemorySessionService
+  R->>S: Load session and append user message
+  R->>A: Start invocation with Context
+  A->>M: Request including current dynamic snapshot
+  M-->>A: Deterministic function call
+  A->>T: Execute with generated args and runtime Context
+  T-->>A: Structured result and state delta
+  A->>M: Follow-up request with updated snapshot and tool response
+  M-->>A: Scripted final answer
+  A-->>R: Model, tool and final-response events
+  R->>S: Append events and apply state deltas
+```
+
+The scripted model verifies Runner/tool/event/session integration and dynamic snapshot refresh on the model request after a tool call. It does not verify live Gemini intent recognition or tool argument quality.

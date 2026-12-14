@@ -173,3 +173,41 @@ This verifies local ADK declaration conversion and its TypeScript shape, not acc
 The two operations are designed for safe state edits: all merge validation happens before `state.set`, and a repeated null clear is idempotent. This is not a transaction or concurrency-control mechanism; concurrent updates can still require coordination in a later phase.
 
 The [official ADK state guide](https://github.com/google/adk-docs/blob/main/docs/sessions/state.md) and [TypeScript `FunctionTool` source](https://github.com/google/adk-js/blob/main/core/src/tools/function_tool.ts) were consulted alongside the installed 2.6.0 declarations and runtime. ADK documents `InMemorySessionService` for development/testing; it is in-process only and is not a multi-process persistence or concurrency solution.
+
+## Phase 3F - State-aware travel assistant
+
+### What and why
+
+We registered the two Phase 3E requirements tools with the existing assistant and added a dynamic instruction provider. The agent can now use validated trip state across turns, ask for missing required fields, and distinguish complete trip planning from independent searches. Completion confirms readiness only; it does not launch research or create an itinerary.
+
+### How it works
+
+`src/instructions/travel-assistant.ts` exports the base travel instructions and `travelAssistantInstructionProvider(context)`. The provider reads only `travelRequirements` through `ReadonlyContext.state`, validates and summarizes it with `getTravelRequirementsSummary`, and formats a deterministic JSON block. An absent key becomes an empty summary; malformed stored values throw a clear error instead of being replaced. No unrelated state is exposed and the provider performs no writes.
+
+ADK 2.6.0 declares `InstructionProvider` as `(context: ReadonlyContext) => string | Promise<string>`. Its installed `ReadonlyContext` exposes a read-only `state` getter. The `LlmAgent` request pipeline invokes the provider while preparing each model request. In the scripted Runner test, the request after `update_travel_requirements` contains the newly saved destination, demonstrating refresh between model rounds within one invocation.
+
+One installed-SDK caveat: `ReadonlyContext.state` is declared as `Readonly<State>`, but the runtime getter creates a `State` wrapper over the session state, and the wrapper still exposes methods such as `set`. The provider therefore calls only `has` and `get`; a test with a real `ReadonlyContext` confirms it leaves session data unchanged. The API's read-only intent is not enforced by removing runtime mutators in this version.
+
+`agent.ts` retains `travel_assistant`, its description, and `gemini-flash-latest`, and registers exactly the five existing tool instances. The instructions define paths for general questions, independent search, explicit trip updates, preference changes, missing fields, invalid updates, explicit state retrieval, and complete requirements. A successful later tool result takes precedence over an earlier prompt snapshot. Dependent actions are performed in later model rounds, not in the same parallel call batch as an update.
+
+### Implementation and test files
+
+- `agent.ts` - registers flight, hotel, activity, update-requirements, and get-requirements tools; configures the dynamic provider without changing model identity.
+- `src/instructions/travel-assistant.ts` - base behavior instructions and validated session snapshot formatter.
+- `src/tools/update-travel-requirements.tool.ts` and `src/tools/get-travel-requirements.tool.ts` - existing managed-state adapters, unchanged in this phase.
+- `tests/state-aware-agent.test.mjs` - provider tests, five-tool/declaration checks, and deterministic Runner lifecycle tests.
+- `tests/flight-search-tool.test.mjs` - updates the previous exact-three-tools assertion to the new five-tool registration contract; flight search behavior tests remain intact.
+- `docs/architecture.md` - dynamic instruction, intent routing, multi-turn collection, and Runner/state event diagrams.
+- `docs/concepts.md`, `docs/glossary.md`, `docs/interview-questions.md`, `docs/experiments.md`, and `README.md` - learning notes and evidence boundaries.
+
+The test-only `ScriptedLlm extends BaseLlm` supplies fixed function calls and text responses to a real ADK `Runner`, using the same production tools and instruction provider but overriding the model only in the test agent. Tests inspect model requests, tool-call/response events, state deltas, state after subsequent invocations, and separate user/session records. These are deterministic integration tests, not live-model behavioral tests.
+
+### Important findings and limits
+
+- Runner and session tests confirm updates persist through managed ADK events within the same in-memory session and remain isolated between sessions/users.
+- Independent hotel search executes without changing trip requirements; an invalid merged route leaves the previous valid state intact.
+- The state snapshot is JSON-formatted and labeled as user-provided data. This helps distinguish it from instructions but does not guarantee resistance to prompt injection.
+- Scripted responses prove runtime execution and persistence, not that Gemini will detect intent, choose a tool, extract arguments, or follow the instruction policy.
+- No live Gemini or Dev UI experiment was performed. Those behavioral experiments are reserved for Phase 3G. In-memory session values do not survive process restart.
+
+The installed package declarations and runtime inspected for this phase are `agents/llm_agent.d.ts`, `agents/readonly_context.d.ts`, `runner/runner.d.ts`, `models/base_llm.d.ts`, `agents/processors/instructions_llm_request_processor.js`, and the Runner/tool execution implementation. The corresponding official references are the [ADK context guide](https://github.com/google/adk-docs/blob/main/docs/context/index.md), [TypeScript `LlmAgent` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/LlmAgent.html), [TypeScript `Runner` API](https://github.com/google/adk-docs/blob/main/docs/api-reference/typescript/classes/Runner.html), [instruction request processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/instructions_llm_request_processor.ts), and [Runner source](https://github.com/google/adk-js/blob/main/core/src/runner/runner.ts). The package installed in this project remains the authority for the 2.6.0 behavior described above.
