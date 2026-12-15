@@ -61,3 +61,11 @@
 50. Why does the Runner workflow receive JSON text even though the workflow validates a structured requirements object?
 51. What events and output result does the ADK graph runtime expose, and what happens when a node schema fails?
 52. Why is this Phase 5B graph neither parallel research nor a complete trip-planning workflow?
+
+53. Why does the structured research path ask the model for record IDs instead of complete travel records?
+54. How does ADK 2.6.0 combine an LlmAgent output schema with FunctionTools on different model backends?
+55. How are `success`, `no_results`, and `error` kept semantically distinct?
+56. How does the application verify that a structured model response is grounded in the FunctionTool result?
+57. Why is `outputKey` omitted, and how is each structured execution isolated?
+58. What can local scripted Runner tests verify, and what requires the opt-in live Gemini experiment?
+59. Why does `inputSchema` not replace validation of a normal Runner user message?

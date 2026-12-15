@@ -1,37 +1,19 @@
-/** Cities used by the Phase 2A fictional sample datasets. */
-export type TravelCity = 'Kochi' | 'Goa' | 'Delhi' | 'Bengaluru';
+import type { z } from 'zod';
+import type {
+  activityRecordSchema,
+  flightRecordSchema,
+  hotelRecordSchema,
+  travelCitySchema,
+} from '../schemas/travel-record.schema.js';
 
-/** A fictional one-way fare per person, with times shown in local 24-hour format. */
-export interface Flight {
-  id: string;
-  airline: string;
-  flightNumber: string;
-  from: TravelCity;
-  to: TravelCity;
-  departureTime: string;
-  arrivalTime: string;
-  durationMinutes: number;
-  price: number;
-  stops: number;
-}
+/** City type inferred from the fictional dataset's runtime vocabulary. */
+export type TravelCity = z.infer<typeof travelCitySchema>;
 
-/** A fictional nightly room rate in INR. */
-export interface Hotel {
-  id: string;
-  name: string;
-  city: TravelCity;
-  pricePerNight: number;
-  rating: number;
-  amenities: string[];
-}
+/** Fictional one-way fare per person; times use local 24-hour format. */
+export type Flight = z.infer<typeof flightRecordSchema>;
 
-/** A fictional activity cost per person in INR. */
-export interface Activity {
-  id: string;
-  name: string;
-  city: TravelCity;
-  category: string;
-  description: string;
-  pricePerPerson: number;
-  durationHours: number;
-}
+/** Fictional hotel room rate in INR per night. */
+export type Hotel = z.infer<typeof hotelRecordSchema>;
+
+/** Fictional activity price in INR per person. */
+export type Activity = z.infer<typeof activityRecordSchema>;

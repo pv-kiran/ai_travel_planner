@@ -386,3 +386,39 @@ The node-level JSON string `inputSchema` validates the Runner transport value. T
 Runner events showed the three nodes in the declared order. Invalid requirements rejected with a node schema error, malformed JSON failed during decoding, and neither produced a final output event. The workflow graph contains only function-backed nodes, so no model was called.
 
 `npm test` passed **118 tests** (108 baseline plus 10 new workflow tests). `npm run typecheck` and `git diff --check` passed. No live Gemini request was made. The API review used installed ADK declarations/runtime and the official [graph workflow guide](https://google.github.io/adk-docs/graphs/) and [TypeScript source](https://github.com/google/adk-js/tree/main/core/src/workflow).
+
+## Phase 5C - Structured agent outputs and research contracts
+
+### What and why
+
+We added complete Flight, Hotel, and Activity record schemas, strict research-result unions, adapters for the existing search tool response shapes, and a separate structured execution service for each specialist. This gives future graph steps typed results while keeping the actual mock records authoritative.
+
+### How it works
+
+The service validates caller input with the existing search Zod schema, creates a fresh structured specialist from the existing specialist factory, and sends the normalized input as JSON text. ADK Runner executes the existing FunctionTool. The service captures that FunctionTool's actual `functionResponse` event and checks the model's structured `recordIds` against every unique ID in that response. The final result uses complete copied records from the tool response, not model-generated record fields. A second call to the same search tool is rejected as ambiguous.
+
+The result union is application-controlled: `success` means records exist and counts match, `no_results` means a successful empty tool response, and `error` identifies invalid input, tool/model failure, invalid structured output, source mismatch, or missing authoritative data. Raw errors are not exposed. Each call owns a fresh agent, Runner, in-memory session service, and session; there is no `outputKey` or result cache.
+
+### Implementation files
+
+- `src/schemas/travel-record.schema.ts` - strict schemas for full travel records.
+- `src/schemas/research-result.schema.ts` - three domain unions and model-facing record ID object schema.
+- `src/types/research-result.ts` - inferred domain result types.
+- `src/agents/structured-research.agent.ts` - structured variants composed from the existing specialist factories and their single existing FunctionTools.
+- `src/services/research-result.ts` - tool-response validation, immutable adapters, count and ID checks.
+- `src/services/structured-research.ts` - input validation, fresh Runner invocation, tool event capture, structured output checks, source verification, and controlled errors.
+- `src/experiments/flight-structured-output.ts` and `package.json` - opt-in manual flight compatibility experiment command.
+- `tests/research-result.test.mjs` - record contracts, union variants, and adapter checks.
+- `tests/structured-agent-output.test.mjs` - real ADK Runner with the existing FunctionTools and scripted models.
+
+### Verified ADK behavior and findings
+
+ADK 2.6.0 declares `inputSchema` and `outputSchema` on `LlmAgent`; both accept Zod object schemas or Google GenAI `Schema`. `inputSchema` is for an agent invoked as a tool and does not validate an ordinary Runner message. `outputSchema` and FunctionTools coexist. The request processor uses native response schema with tools for Vertex AI Gemini 2+; other configurations receive ADK's `set_model_response` tool. That fallback validates its arguments and records the parsed payload on an event. We leave `outputKey` unset and validate the final result in our service for both paths.
+
+Runner emits actual function-call and function-response event parts. The service reads the tool response from those events and never reruns a search. Tests verify local generated declarations for search and structured-response tools and found no `exclusiveMinimum`. This is installed-SDK and scripted-request evidence, not live Gemini acceptance. The SDK capability decision depends on backend/model; the exact deployed request has not been sent to Gemini.
+
+### Validation and limits
+
+`npm test` passed **136 tests** (118 baseline plus 18 Phase 5C tests); `npm run typecheck` passed. The tests use actual ADK Runner and FunctionTool execution with scripted model responses, not Gemini. They cover input/tool argument mismatch, omitted or fabricated IDs, malformed output, model and tool errors, no-results, zero-valued filters, and separate executions. Existing conversational AgentTool tests also pass.
+
+The project owner reports that `npm run experiment:flight-structured` succeeded live and returned three complete Kochi-to-Goa direct-flight records. This is user-reported evidence, not a run performed by Codex; no exact trace, model request, or timing was supplied. Hotel and activity structured research remain covered by automated tests only. This separate execution path is not connected to the production root agent or graph; integration belongs to Phase 5D.

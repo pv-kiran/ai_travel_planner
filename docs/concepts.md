@@ -387,3 +387,29 @@ An **input contract** says what a node accepts; an **output contract** says what
 The actual **execution lifecycle** is: caller creates a session and Runner, sends JSON text as a user message, Runner runs the Workflow, ADK schedules nodes over static edges, each node's output becomes the next node's input, and the terminal output appears in emitted events. Invalid node input/output raises `NodeSchemaValidationError`; a thrown node failure rejects the invocation. Tests in `tests/research-preparation-workflow.test.mjs` exercise the installed runtime with `InMemorySessionService` and no model.
 
 The workflow requires a JSON-encoded complete requirements object in the Runner message. It returns validated `requirements`, `flightInput`, `hotelInput`, and `activityInput`. These are invocation outputs, not session state. It does not run searches or contact Gemini. Graph execution, schema parsing, and event behavior documented here were checked against the installed 2.6.0 package; they are not inferred from Python ADK examples.
+
+## Phase 5C — Structured research contracts
+
+**Structured output** is data with a defined shape, such as `{ "recordIds": ["FL-KOC-GOA-001"] }`. **Unstructured output** is free-form text. Structure helps future graph nodes consume results without guessing how to parse prose. Phase 5C asks the model for IDs only; full records come from the search FunctionTool.
+
+**Information loss** happens when one response layer summarizes or omits details from another. A specialist's natural-language AgentTool response can omit record fields; the structured path instead checks IDs and copies complete records from the tool response.
+
+An **input schema** describes accepted input; an **output schema** describes the desired model result. In ADK 2.6.0, `LlmAgent.inputSchema` is for an agent used as a tool, while output schemas guide an agent's final response. This standalone Runner path validates search inputs itself, then sends normalized JSON text to the agent. The compact output contract is `selectedRecordIdsSchema` in `src/schemas/research-result.schema.ts`.
+
+**Prompt-based JSON** asks for JSON in instructions but does not constrain it. **JSON mode** asks the model to format output as JSON. **Schema-constrained generation** supplies a schema to the model/ADK response mechanism. None replaces application validation. Our service parses structured output and rejects invalid IDs before constructing a result.
+
+**Syntactic validation** checks shape and types; **semantic validation** checks meaning and relationships. Zod checks the result record structure and count; the adapter checks that the IDs exactly match the actual search result. A well-shaped answer with a wrong destination is still rejected.
+
+An **agent communication contract** is the agreed input/output shape between components. A **discriminated union** uses a field such as `status` to distinguish variants: `success`, `no_results`, or `error`. Success requires a positive count matching unique complete records; no-results requires zero and an empty array; errors use controlled codes without raw exception details.
+
+An **authoritative result adapter** validates a real tool response and converts it to the application contract. **Output grounding** means a response is tied to the source data. **Referential integrity** means each selected ID must exist in that source response. `src/services/research-result.ts` clones complete records from the actual FunctionTool response only after those checks.
+
+ADK exposes FunctionTool results and calls as Runner event parts. The structured execution service captures that event response instead of running the search twice. It asks the model for all record IDs, verifies the same set, and returns full records in source order. Missing tool output is an error, never an empty search.
+
+When an LlmAgent has both `outputSchema` and FunctionTools, the installed ADK can use native response schema on eligible Vertex AI Gemini models. Otherwise it registers `set_model_response`, whose Zod validation stores the payload on the event. `outputKey` is optional; leaving it unset avoids storing research results in session state. The application still validates the output on either path. See `src/agents/structured-research.agent.ts` and `src/services/structured-research.ts`.
+
+**Agent schemas versus graph node schemas:** LlmAgent schemas describe agent inputs/outputs; Phase 5B's node schemas validate data as it enters or leaves graph nodes. Phase 5C returns typed `ResearchResult` objects that a later graph node can receive through normal edge data flow; integration is planned for Phase 5D.
+
+Each structured call creates a fresh specialist, in-memory session service, session, and Runner. It uses no output key, module result cache, requirements tools, or previous conversation history. Result state lives only in the returned execution value.
+
+Local scripted Runner tests inspect generated declarations and the tool/response event lifecycle for all three domains. The project owner separately reports a successful live Gemini flight structured-output experiment; hotel and activity structured research remain verified by automated tests only. See `docs/experiments.md` for the evidence boundary. Scripted tests do not establish live behavior for other requests or domains.

@@ -33,6 +33,16 @@ npm run typecheck
 
 The workflow's deterministic Runner tests are included in `npm test`; they do not make Gemini requests.
 
+Phase 5C adds a separate structured research execution path. It runs one existing domain specialist and its search FunctionTool through ADK Runner, captures the tool response, validates the model's selected record IDs, and constructs the result from complete authoritative mock records. The current conversational AgentTool path is unchanged. The project owner reports a successful live Gemini flight experiment; hotel and activity structured research have not been tested live.
+
+After configuring a valid key in `.env`, the opt-in flight compatibility experiment can be run with:
+
+```powershell
+npm run experiment:flight-structured
+```
+
+It builds the project, reads `.env` without printing credentials, searches the fictional Kochi-to-Goa direct-flight dataset, and prints the structured result. The project owner reported three direct flight records from the live run. Automated tests use scripted models and make no Gemini requests. See [experiment evidence and limits](docs/experiments.md#live-flight-structured-output-compatibility--user-reported-pass).
+
 ## Requirements
 
 - Node.js 24.13 or newer

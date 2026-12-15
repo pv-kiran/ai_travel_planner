@@ -290,3 +290,54 @@ Example complete requirements:
 The final output preserved those requirements and produced `flightInput: { from: "Kochi", to: "Goa", maxStops: 0 }`, `hotelInput: { city: "Goa", maxPricePerNight: 3000 }`, and `activityInput: { city: "Goa", maxPricePerPerson: 0 }`.
 
 **Phase 5B validation:** `npm test` passed all **118 tests**: 108 baseline tests plus 10 graph workflow tests, with zero failures. `npm run typecheck` passed. `git diff --check` was run after implementation and documentation changes. Tests use no live model/API calls; the workflow is standalone and not registered with the production agent.
+
+## Phase 5C structured output and authoritative research
+
+### Installed SDK findings
+
+Installed ADK 2.6.0 declares `LlmAgent.inputSchema` and `outputSchema` as Zod object or Google GenAI `Schema` values. `inputSchema` is intended for agent-as-tool arguments; a normal Runner user message must be validated by the caller. `outputSchema` and FunctionTools can coexist. The request processor selects native response-schema configuration with tools for eligible Vertex AI Gemini 2+ models. Otherwise it appends `set_model_response`, a FunctionTool that validates the output schema and stores parsed data in the resulting event action. The schema source implementation confirms this decision depends on Gemini API backend and model capability.
+
+The local scripted Runner request contained the domain search declaration and the `set_model_response` declaration. The ID output schema used a simple object with a string array; inspected declarations contained no `exclusiveMinimum`. This verifies only local SDK request construction. It does not establish that the production Gemini endpoint accepts the declaration. The application does not configure `outputKey`; it extracts the final structured event and validates it itself.
+
+Runner events exposed the actual search FunctionTool `functionCall` and `functionResponse`. The structured execution path captures that response directly, validates its source, count and complete records, then validates the model's IDs against the full result. It does not search a second time. The application result derives its `status`, `count`, `source`, and complete `results` from validated tool data, not from model-authored status fields.
+
+### Automated experiment observations
+
+Scripted model responses exercised actual ADK Runner and existing FunctionTools for all three domains. Tests observed correct structured results, preserved zero filters, empty successful searches, rejection of incorrect tool arguments, fabricated/omitted/duplicate IDs, malformed output, tool validation errors, model errors, and repeat-run isolation. The model requests contained only the current JSON input, the intended domain search tool, and the structured response mechanism. These tests do not call Gemini.
+
+`npm test` passed all **136 tests** (118 baseline plus 18 Phase 5C tests); `npm run typecheck` passed. Scripted model tests establish local runtime wiring and SDK behavior, not live model compliance or endpoint acceptance.
+
+### Live flight structured-output compatibility — user-reported pass
+
+The project owner reports running the opt-in command:
+
+```powershell
+npm run experiment:flight-structured
+```
+
+**Prompt/input:** The script's fixed request searches direct flights from Kochi to Goa. The user reported this output:
+
+| Field | User-reported result |
+|---|---|
+| Status | `success` |
+| Source | `mock_dataset` |
+| Count | 3 |
+| Route | Kochi to Goa |
+| Stops | All returned flights have zero stops |
+| Records | Complete flight records returned |
+
+| ID | Flight | Price (INR one-way per person) |
+|---|---|---:|
+| FL-KOC-GOA-001 | Coastal Air CA 201 | 4200 |
+| FL-KOC-GOA-002 | Western Wings WW 314 | 5600 |
+| FL-KOC-GOA-005 | Coastal Air CA 229 | 6800 |
+
+**Outcome: User-reported pass.** The reported successful command provides live evidence that this flight request completed through the structured path and returned the listed mock records. Codex did not execute the live experiment and did not inspect an execution trace. No exact model request, tool-call trace, response transcript, token count, or timing was supplied.
+
+This live result is distinct from (1) the 136 deterministic automated tests using scripted models, which cover all three domains without Gemini; and (2) installed ADK source/declaration inspection, which explains response-schema and fallback-tool behavior but cannot prove endpoint acceptance. Hotel and activity structured research have not been tested live. Their current evidence is automated testing only.
+
+### Error and isolation observations
+
+Invalid search input returns `INVALID_RESEARCH_INPUT` without a model request. ADK tool validation errors become `TOOL_EXECUTION_FAILED`; malformed tool payloads or mismatches become `SOURCE_DATA_MISMATCH`; missing tool results, invalid structured output, and model failures have separate codes. None is reported as `no_results`. When the same search tool is invoked more than once in one execution, the service rejects the result as ambiguous instead of combining calls.
+
+Each call creates a fresh specialist, Runner, InMemorySessionService and session. It does not set `outputKey`, access requirement tools, or keep results in module state. A successful result exists only as that execution's returned value. Automated tests confirm deterministic process-local isolation, not persistent storage behavior.

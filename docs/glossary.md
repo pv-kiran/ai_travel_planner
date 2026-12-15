@@ -139,6 +139,28 @@
 - **Node schema validation error** — ADK wrapper for a failed Zod node input/output schema parse.
 - **Research preparation output** — Validated trip requirements plus flight, hotel, and activity search inputs for one execution.
 
+## Phase 5C structured research terms
+
+- **Structured output** — Data matching an agreed object shape, such as `{ recordIds: [...] }`; contrasted with free-form prose.
+- **Unstructured output** — Natural-language response without a machine-checked shape.
+- **Input schema / output schema** — Contract for data entering an agent / desired data returned by an agent.
+- **Prompt-based JSON** — Instruction that requests JSON without schema enforcement.
+- **JSON mode** — Model configuration that requests JSON syntax.
+- **Schema-constrained generation** — Providing a schema to guide/constrain model output; application validation is still required.
+- **Syntactic / semantic validation** — Shape and type checks / checks that values make sense for the request and source.
+- **Communication contract** — Agreed input and output fields between agents or workflow steps.
+- **Discriminated union** — Union variants distinguished by a field, here `status: success | no_results | error`.
+- **Authoritative result adapter** — Validates a FunctionTool response and converts it without inventing or rerunning data.
+- **Output grounding** — Tying an answer to actual source records.
+- **Referential integrity** — Ensuring an ID refers to a record in the authoritative result set.
+- **Source-data verification** — Comparing model-selected IDs and tool arguments with actual search inputs/results.
+- **`LlmAgent.inputSchema`** — ADK schema for input when the agent is used as a tool; not ordinary Runner message validation.
+- **`LlmAgent.outputSchema`** — ADK schema for a desired final agent result; may use native response schema or ADK's `set_model_response` tool with tools enabled.
+- **`outputKey`** — Optional session-state key for agent output; omitted in structured research to avoid persistence.
+- **Agent output versus node output schema** — Agent contracts govern LlmAgent communication; graph node contracts validate graph-edge data at node boundaries.
+- **Execution isolation** — Keeping each research run's session, events, tool responses, and result data separate.
+- **`set_model_response`** — ADK fallback FunctionTool that validates and accepts structured final output when direct schema-plus-tool support is unavailable.
+
 - **ADK** — Google Agent Development Kit, a toolkit for defining and running agents.
 - **Agent** — Model plus instructions and optional capabilities.
 - **LLM** — Large language model; the text generating model used by this agent.

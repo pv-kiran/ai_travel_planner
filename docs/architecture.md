@@ -565,3 +565,52 @@ The last diagram is planned future work after the Phase 5B output; no research n
 The API was checked against installed declarations and runtime under `node_modules/@google/adk/dist/types/workflow/` and `dist/esm/workflow/`. Official references: [ADK graph workflows](https://google.github.io/adk-docs/graphs/) and [google/adk-js workflow source](https://github.com/google/adk-js/tree/main/core/src/workflow). The installed package is the authority for this project's 2.6.0 behavior; the public docs and repository main branch may evolve.
 
 This workflow produces per-execution outputs only. It does not write `travelRequirements` or any research data to session state, call search services, contact Gemini, run specialist agents, execute branches in parallel, or create an itinerary.
+
+## Phase 5C: structured specialist research path
+
+The existing production conversational agent and AgentTool responses remain natural language. A separate execution service creates a fresh structured version of one existing specialist, uses the same domain FunctionTool, and runs it through a fresh in-memory Runner/session. The validated search input is JSON text in the current user message; `includeContents: 'none'` excludes prior history. No `outputKey` is configured, and each run's session service is discarded.
+
+```mermaid
+flowchart LR
+  C[Existing conversational AgentTool path] --> S[Specialist natural-language response]
+  S --> R[Root conversational response]
+```
+
+```mermaid
+flowchart TD
+  I[Validated domain search input] --> A[Fresh structured specialist]
+  A -->|tool call| T[Existing FunctionTool]
+  T -->|Runner functionResponse event| V[Application validates source response]
+  T -->|authoritative records| M[Model selects record IDs]
+  M --> Q[Validate IDs against complete tool result]
+  V --> Q
+  Q -->|verified| O[Structured ResearchResult with full tool records]
+  Q -->|failure| E[Application-controlled error result]
+```
+
+```mermaid
+flowchart LR
+  S[Valid tool call and matching records] --> OK[success: complete authoritative records]
+  S0[Valid tool call with empty records] --> NR[no_results]
+  I[Invalid input / tool or model failure / invalid output / mismatch] --> ER[error with controlled code]
+```
+
+ADK 2.6.0 declares `LlmAgent.inputSchema` for input when an agent is used as a tool; it does not validate ordinary Runner user messages. This path validates inputs with the existing domain search Zod schemas before serializing them as JSON text. `outputSchema` accepts Zod object schemas or Google GenAI `Schema` values and can coexist with tools. `outputKey` is optional and is intentionally absent because research data must not be stored in session state.
+
+In the installed runtime, native response-schema plus tool support is selected for Vertex AI Gemini 2+ models. Otherwise ADK adds a `set_model_response` tool so the specialist can first call its search FunctionTool and then provide schema-constrained output. The local scripted-model request showed both tool declarations, with no `exclusiveMinimum` in the declarations. The fallback tool validates the structured payload with Zod and places it on the response event; application code validates again before use. On the native path, this application validation remains necessary. These are local SDK findings, not proof that Gemini accepts the actual request.
+
+Runner events provide `functionCall` and `functionResponse` parts. The execution service captures the matching search response from those events rather than invoking the search service again. The model emits only `recordIds`; the adapter requires exactly the same unique ID set as the tool response and returns the original complete records in source order. A second search-tool call is treated as ambiguous and rejected, not merged. Tool errors, invalid output, source mismatch, missing tool results, and model failures produce separate controlled error codes; they never become `no_results`.
+
+The application result union is stricter and richer than the model-facing schema. A model response cannot set authoritative status, count, source, error code, or record fields. Complete records are constructed by `src/services/research-result.ts` from validated FunctionTool output. This ID-based communication contract avoids asking the model to copy every field while using referential checks to guard against fabricated, missing, or unexpected IDs.
+
+```mermaid
+flowchart TD
+  P[Phase 5B preparation output] --> F[Planned Phase 5D graph node: structured flight research]
+  P --> H[Planned Phase 5D graph node: structured hotel research]
+  P --> A[Planned Phase 5D graph node: structured activity research]
+  F --> J[Planned result aggregation]
+  H --> J
+  A --> J
+```
+
+Phase 5C does not connect this path to the production root or Phase 5B graph and does not perform parallel research. The project owner reports that `npm run experiment:flight-structured` succeeded for a Kochi-to-Goa direct-flight request. This is user-reported live evidence for flight research only; no hotel or activity live experiment is reported, and no execution trace or timing was supplied. References: the official [ADK LlmAgent data handling guide](https://google.github.io/adk-docs/agents/llm-agents/#data-handling) and [google/adk-js agent implementation](https://github.com/google/adk-js/tree/main/core/src/agents). The installed 2.6.0 package declarations and runtime were used as the authority for SDK behavior in this project.
