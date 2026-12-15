@@ -614,3 +614,92 @@ flowchart TD
 ```
 
 Phase 5C does not connect this path to the production root or Phase 5B graph and does not perform parallel research. The project owner reports that `npm run experiment:flight-structured` succeeded for a Kochi-to-Goa direct-flight request. This is user-reported live evidence for flight research only; no hotel or activity live experiment is reported, and no execution trace or timing was supplied. References: the official [ADK LlmAgent data handling guide](https://google.github.io/adk-docs/agents/llm-agents/#data-handling) and [google/adk-js agent implementation](https://github.com/google/adk-js/tree/main/core/src/agents). The installed 2.6.0 package declarations and runtime were used as the authority for SDK behavior in this project.
+
+## Phase 5D: parallel research workflow
+
+```mermaid
+flowchart TD
+  S([START]) --> V[Validate complete requirements]
+  V --> P[Prepare three search inputs]
+  P --> J[JoinNode also receives prepared requirements]
+  P --> FI[Select flight input]
+  P --> HI[Select hotel input]
+  P --> AI[Select activity input]
+  FI --> F[Structured flight Runner + FunctionTool]
+  HI --> H[Structured hotel Runner + FunctionTool]
+  AI --> A[Structured activity Runner + FunctionTool]
+  F --> J
+  H --> J
+  A --> J
+  J --> G[Validate and aggregate all outcomes]
+```
+
+The `JoinNode` has four required predecessors: the preparation node (to carry validated requirements into per-execution output) and each research node. It waits until all have completed, then supplies an object keyed by predecessor name. Each research input projection keeps unrelated filters out of its specialist invocation. All result data is local to one graph invocation; the workflow does not write session state.
+
+```mermaid
+flowchart LR
+  R[One requirements object] --> F[Flight branch]
+  R --> H[Hotel branch]
+  R --> A[Activity branch]
+  F --> B{Join barrier}
+  H --> B
+  A --> B
+  B --> G[Aggregate status and preserve each domain outcome]
+```
+
+```mermaid
+flowchart TD
+  I[One workflow invocation] --> F[Flight input only]
+  I --> H[Hotel input only]
+  I --> A[Activity input only]
+  F --> FR[Fresh specialist Runner and session]
+  H --> HR[Fresh specialist Runner and session]
+  A --> AR[Fresh specialist Runner and session]
+  FR --> O[Invocation-local graph outputs]
+  HR --> O
+  AR --> O
+  O -. no shared result cache or session keys .-> X[Other invocations]
+```
+
+```mermaid
+sequenceDiagram
+  participant W as ADK Workflow scheduler
+  participant F as Flight branch
+  participant H as Hotel branch
+  participant A as Activity branch
+  participant J as JoinNode
+  participant G as Aggregator
+  W->>F: schedule branch
+  W->>H: schedule branch
+  W->>A: schedule branch
+  F-->>W: complete output
+  W->>J: record arrival (barrier waits)
+  A-->>W: complete output
+  W->>J: record arrival (barrier waits)
+  H-->>W: complete output
+  W->>J: final required arrival
+  J->>G: predecessor-name/output map
+  G-->>W: validated aggregate once
+```
+
+```mermaid
+flowchart TD
+  N[No error branches] --> S[success]
+  P[One or two error branches] --> PF[partial_failure]
+  E[Three error branches] --> ER[error]
+  Z[no_results is a completed search] --> N
+```
+
+`success` means all research executions completed, including empty searches. It makes no claim about feasibility, budget sufficiency, or an itinerary. Expected research errors remain domain result values and permit partial results. Unexpected node or graph failures reject the invocation explicitly.
+
+The installed ADK 2.6.0 exports `Workflow`, `node`, `START`, and `JoinNode` from its workflow entry point used by this project. Static edge arrays support fan-out via a nested array. `Workflow` accepts `maxConcurrency`; source schedules ready nodes as asynchronous tasks and processes completions with a race loop. `JoinNode.requiresAllPredecessors` is true; the scheduler buffers arrival names, waits for each predecessor status to become completed, and passes a map of names to outputs. A successful DAG join fires once after its fixed predecessors complete. Node input/output Zod schemas run at node boundaries; thrown node errors shut down siblings and propagate through Runner, while returned domain error values continue normally. The ADK Workflow remains marked experimental.
+
+Tests use promise gates to prove all three branches start before any gate is released; they then release branches in different order and observe the join only after the final completion. This demonstrates asynchronous overlap in the local ADK graph scheduler, not concurrent execution by remote Gemini servers. `maxConcurrency: 3` bounds graph-scheduled nodes but is not a rate limiter for each child Runner's internal calls. The project owner reports a successful `npm run experiment:parallel-research` run; available observations do not establish branch order, every branch event, remote concurrency, or performance. The experiment may consume several model requests or hit rate limits.
+
+```mermaid
+flowchart LR
+  T[Phase 5D aggregate result] --> B[Planned Phase 5E: deterministic budget calculation]
+  B --> I[Planned later itinerary assembly]
+```
+
+The project owner reports that the live opt-in experiment returned three direct flights, one hotel and one free activity, with overall `success` and preserved trip requirements. This is user-reported execution evidence; it does not establish branch ordering, all branch lifecycle events, or remote Gemini parallelism. Controlled tests separately verify local asynchronous overlap. The Phase 5D workflow is standalone and is not registered with the production conversational agent. It uses the existing Phase 5B preparation nodes and Phase 5C structured research services. References: [ADK TypeScript guides](https://github.com/google/adk-js/tree/main/docs/guides), [ADK workflow graph implementation](https://github.com/google/adk-js/tree/main/core/src/workflow), and the [ADK graph workflow guide](https://google.github.io/adk-docs/graphs/). Installed package 2.6.0 source was checked for runtime claims.

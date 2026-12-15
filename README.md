@@ -43,6 +43,10 @@ npm run experiment:flight-structured
 
 It builds the project, reads `.env` without printing credentials, searches the fictional Kochi-to-Goa direct-flight dataset, and prints the structured result. The project owner reported three direct flight records from the live run. Automated tests use scripted models and make no Gemini requests. See [experiment evidence and limits](docs/experiments.md#live-flight-structured-output-compatibility--user-reported-pass).
 
+Phase 5D adds a standalone ADK graph that prepares requirements, fans out to the three structured research services, joins all branch outcomes, and returns one validated aggregate. The project owner reports a successful live `npm run experiment:parallel-research` run with complete Kochi-to-Goa flight, hotel, and activity results. This evidence does not establish remote Gemini concurrency or performance improvements. The opt-in experiment may make multiple Gemini requests and encounter rate limits. A completed result means the research branches completed, not that a trip fits its budget. See [Phase 5D experiment evidence](docs/experiments.md#user-reported-live-experiment-result).
+
+The full deterministic suite currently passes **147 tests**. Tests establish ADK graph overlap and join synchronization with scripted models and controlled branch gates; remote Gemini concurrency and performance have not been verified.
+
 ## Requirements
 
 - Node.js 24.13 or newer

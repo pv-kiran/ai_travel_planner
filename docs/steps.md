@@ -422,3 +422,33 @@ Runner emits actual function-call and function-response event parts. The service
 `npm test` passed **136 tests** (118 baseline plus 18 Phase 5C tests); `npm run typecheck` passed. The tests use actual ADK Runner and FunctionTool execution with scripted model responses, not Gemini. They cover input/tool argument mismatch, omitted or fabricated IDs, malformed output, model and tool errors, no-results, zero-valued filters, and separate executions. Existing conversational AgentTool tests also pass.
 
 The project owner reports that `npm run experiment:flight-structured` succeeded live and returned three complete Kochi-to-Goa direct-flight records. This is user-reported evidence, not a run performed by Codex; no exact trace, model request, or timing was supplied. Hotel and activity structured research remain covered by automated tests only. This separate execution path is not connected to the production root agent or graph; integration belongs to Phase 5D.
+
+## Phase 5D - Parallel research and fan-out/fan-in
+
+### What and why
+
+We combined the Phase 5B input-preparation graph with the Phase 5C structured flight, hotel, and activity research services. ADK graph branches research those domains independently, then a `JoinNode` waits for all outcomes before a deterministic aggregator returns one validated `TravelResearchResult`. This teaches actual graph synchronization while preserving each domain's authoritative records and errors.
+
+### How it works
+
+The graph validates complete trip requirements, prepares search inputs, and fans out to three input projection nodes. Each projection passes only its own schema-validated search input to the corresponding asynchronous research node. The branches call existing `runFlightResearch`, `runHotelResearch`, or `runActivityResearch`, which each create independent ADK Runner resources. A join barrier receives the preparation output plus all three named branch results. Aggregation preserves every outcome and derives overall status by counting only `error` branches; `no_results` is successful completion. Unexpected node exceptions stop the graph and reject the Runner invocation.
+
+The graph sets `maxConcurrency` to three. Tests use deferred promises to hold branches, confirm all three have started, release them in a different order, and verify the join waits for the last result. This is evidence of local asynchronous graph overlap, not remote Gemini concurrency or speedup. An optional callback reports branch start/completion/failure with the invocation ID for the manual experiment; it records no timings.
+
+### Implementation files
+
+- `src/workflows/travel-research.workflow.ts` - native ADK Workflow, edge topology, JoinNode and concurrency cap.
+- `src/workflows/travel-research.nodes.ts` - domain input projections, structured research nodes, and optional invocation-scoped observations.
+- `src/workflows/research-preparation.workflow.ts` and `research-preparation.nodes.ts` - reused Phase 5B validation and search input preparation.
+- `src/services/structured-research.ts` - reused Phase 5C structured specialist execution and authoritative tool response verification.
+- `src/schemas/travel-research.schema.ts` - strict JoinNode input and aggregate result contract with status consistency validation.
+- `src/services/research-aggregation.ts` - deterministic status calculation and result construction.
+- `src/experiments/parallel-research.ts` and `package.json` - opt-in live experiment command; not automatically executed.
+- `tests/research-aggregation.test.mjs` - outcome/status combinations, malformed join inputs, immutability, and full record preservation.
+- `tests/parallel-research-workflow.test.mjs` - actual ADK Runner/Workflow fan-out, barrier scheduling, async gates, structured specialist integration, error propagation, and session isolation.
+
+### Verified ADK behavior and validation
+
+Installed ADK 2.6.0 publicly exposes Workflow graph primitives; `JoinNode` is constructed with inherited `BaseNode` configuration, for example `new JoinNode({ name: 'join' })`. It declares `requiresAllPredecessors`, passes the scheduler-provided predecessor-name/output map through unchanged, and the Workflow scheduler only triggers it after every predecessor completes. Static graph edges accept nested arrays for fan-out. `maxConcurrency` caps graph-scheduled nodes; the implementation starts ready node promises and handles the first completion before scheduling more. A thrown node failure is reported and causes pending siblings to be cleaned up before the invocation rejects. Zod input/output schemas validate node boundaries. The API is still marked experimental.
+
+Baseline validation before changes passed all **136 tests**. The final suite passes **147 tests** (11 new Phase 5D tests); `npm run typecheck` and `git diff --check` passed. The project owner reports a successful live parallel research experiment returning three direct flights, one hotel and one free activity, with the requirements preserved. This report does not establish remote parallelism, branch order, latency, token usage or comprehensive start/completion traces. Codex did not execute the live command. The opt-in command may make multiple Gemini calls and encounter rate limits.

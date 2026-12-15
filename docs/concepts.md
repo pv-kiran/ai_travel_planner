@@ -413,3 +413,19 @@ When an LlmAgent has both `outputSchema` and FunctionTools, the installed ADK ca
 Each structured call creates a fresh specialist, in-memory session service, session, and Runner. It uses no output key, module result cache, requirements tools, or previous conversation history. Result state lives only in the returned execution value.
 
 Local scripted Runner tests inspect generated declarations and the tool/response event lifecycle for all three domains. The project owner separately reports a successful live Gemini flight structured-output experiment; hotel and activity structured research remain verified by automated tests only. See `docs/experiments.md` for the evidence boundary. Scripted tests do not establish live behavior for other requests or domains.
+
+## Phase 5D — Parallel graph research
+
+**Fan-out** starts independent graph branches from one prepared value. Here, one validated trip produces flight, hotel, and activity inputs. **Fan-in** waits for the required branches and passes their outputs together to aggregation. ADK 2.6.0's `JoinNode` is that synchronization barrier: the runtime supplies an object keyed by predecessor node names after every predecessor completed.
+
+**Concurrency** means asynchronous work overlaps; it does not by itself prove remote model calls execute simultaneously. The graph schedules ready nodes up to `maxConcurrency: 3`. Tests use deferred gates to show all three research branches have started before any is released. This proves local graph overlap with controlled promises, not parallel Gemini server execution or a performance gain.
+
+**Fork-join** is the pattern of splitting work, waiting for each outcome, and combining results. A no-results outcome is a completed search and does not count as a failure. Application aggregation derives `success`, `partial_failure`, or `error` from the number of `error` branches; it does not infer itinerary feasibility or budget sufficiency.
+
+An **expected branch failure** is returned in that domain's existing error result, allowing the other results to be preserved. An unexpected thrown node/infrastructure failure rejects the graph invocation. No missing branch is turned into `no_results`, and no retry or recovery loop is added.
+
+This is a **partial-success strategy** for classified research errors and a **fail-fast strategy** for unexpected graph failures. For example, a hotel tool error can coexist with valid flight and activity results; a thrown node exception aborts the invocation. The **critical path** is the longest dependency chain that controls completion time; after the shared preparation step, the slowest research branch plus join and aggregation would determine that path. We have not measured its duration.
+
+ADK node outputs move along edges. The preparation output fans to three small input projection nodes, then each specialist research node receives only its own validated search input. The `JoinNode` receives the preparation output and all three named results, keeping requirements in per-invocation graph data instead of session state. `src/workflows/travel-research.workflow.ts`, `src/workflows/travel-research.nodes.ts`, and `src/services/research-aggregation.ts` contain this implementation.
+
+The concurrency test holds each branch behind a deferred promise, confirms all three started, releases them in a deliberately different order, and verifies aggregation waits for the last one and occurs once. This deterministic test validates ADK's local scheduler/barrier behavior. The project owner reports a live run returning successful flight, hotel, and activity results. That report does not establish Gemini's remote scheduling, latency, or token use. The opt-in manual command is `npm run experiment:parallel-research`.

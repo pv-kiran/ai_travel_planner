@@ -341,3 +341,37 @@ This live result is distinct from (1) the 136 deterministic automated tests usin
 Invalid search input returns `INVALID_RESEARCH_INPUT` without a model request. ADK tool validation errors become `TOOL_EXECUTION_FAILED`; malformed tool payloads or mismatches become `SOURCE_DATA_MISMATCH`; missing tool results, invalid structured output, and model failures have separate codes. None is reported as `no_results`. When the same search tool is invoked more than once in one execution, the service rejects the result as ambiguous instead of combining calls.
 
 Each call creates a fresh specialist, Runner, InMemorySessionService and session. It does not set `outputKey`, access requirement tools, or keep results in module state. A successful result exists only as that execution's returned value. Automated tests confirm deterministic process-local isolation, not persistent storage behavior.
+
+## Phase 5D parallel research experiment
+
+### Opt-in live workflow
+
+Run only when ready to make multiple Gemini requests:
+
+```powershell
+npm run experiment:parallel-research
+```
+
+The script uses the existing `.env` and configured model. It submits complete requirements for Kochi to Goa, two travellers, three days, ₹25,000 total budget, direct flights, hotels up to ₹3,000 per night, and free activities. It prints per-branch start/completion/failure observations with an invocation ID and the validated aggregate result. It does not print credentials. Three structured specialist runs may make multiple Gemini API requests overall and may encounter quota or rate limits.
+
+### User-reported live experiment result
+
+The project owner reports successfully running `npm run experiment:parallel-research`. The reported aggregate had status `success` and retained the trip requirements: Kochi to Goa, ₹25,000 total budget, two travellers, three days, with direct flights, hotel nightly price up to ₹3,000, and activity price up to ₹0.
+
+| Branch | Reported outcome | Returned records |
+|---|---|---|
+| Flights | `success`, `mock_dataset`, count 3; all had zero stops | FL-KOC-GOA-001 Coastal Air CA 201 — ₹4,200; FL-KOC-GOA-002 Western Wings WW 314 — ₹5,600; FL-KOC-GOA-005 Coastal Air CA 229 — ₹6,800 |
+| Hotels | `success`, `mock_dataset`, count 1 | HT-GOA-001 Palm Route Guesthouse — ₹1,800 per night, rating 3.5, Wi-Fi and Breakfast |
+| Activities | `success`, `mock_dataset`, count 1 | AC-GOA-001 North Shore Beach Walk — Outdoor, ₹0 per person, 2 hours |
+
+The reported zero-stop and zero-price preferences are reflected in the returned records. Requirements were preserved, and all three successful branch outcomes match the reported overall `success` status. The owner also supplied an activity branch completion event.
+
+This is user-reported live Gemini evidence; Codex did not execute the command. The supplied observations do not establish all branch start/completion events, exact branch order, remote Gemini concurrency, latency gains, token usage, or model-call counts. Local asynchronous overlap and JoinNode waiting are separately verified by controlled deterministic tests. Installed ADK source inspection is a third evidence source and does not prove live service scheduling behavior.
+
+### Deterministic graph tests
+
+Automated tests run the actual ADK Workflow and Runner with controlled executors for synchronization, plus scripted model responses and actual Phase 5C structured research paths for the specialist integration check. Deferred gates prove all three local branches start before release. Tests release branches in a chosen order and verify the JoinNode does not reach aggregation until the final branch finishes and aggregation appears once. Separate simultaneous Runner invocations use distinct destination inputs and keep session state empty.
+
+These observations establish local scheduler overlap, JoinNode barrier behavior, output-to-domain mapping, controlled error aggregation, and per-invocation isolation under the test fixtures. They do not establish simultaneous execution by Gemini infrastructure, remote latency improvement, request counts or API compatibility under quota. Expected domain errors remain branch outcomes; an unexpected thrown node error rejects the whole workflow.
+
+**Phase 5D automated validation:** the baseline was 136 passing tests. The full suite passed **147 tests**, including 11 Phase 5D tests covering aggregation contracts and actual ADK graph/Runner execution. `npm run typecheck` and `git diff --check` passed. Live Gemini calls are not part of these tests.

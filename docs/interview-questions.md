@@ -69,3 +69,10 @@
 57. Why is `outputKey` omitted, and how is each structured execution isolated?
 58. What can local scripted Runner tests verify, and what requires the opt-in live Gemini experiment?
 59. Why does `inputSchema` not replace validation of a normal Runner user message?
+# Phase 5D interview questions
+
+1. **What is fan-out/fan-in?** Start independent work from a common input, then synchronize and aggregate its outputs. We fan out prepared flight, hotel, and activity inputs and join their results.
+2. **What does ADK `JoinNode` guarantee here?** It waits for all predecessor nodes to complete and supplies their outputs by node name; it does not itself merge domain semantics.
+3. **How is a no-results search different from failure?** No-results means the tool ran successfully and found nothing; an error means research did not complete successfully.
+4. **What does the concurrency test prove?** Deferred gates show three graph branches overlap locally and aggregation waits for the last. It does not prove Gemini executes remote requests simultaneously.
+5. **How are partial failures represented?** The aggregate retains all three outcomes and derives `partial_failure` when one or two branch statuses are errors.

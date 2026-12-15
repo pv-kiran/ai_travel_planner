@@ -199,3 +199,17 @@
 - **Sequential execution** — Running a later call after an earlier result is available.
 - **Parallel execution** — Running independent calls from the same model response concurrently.
 - **Result aggregation** — Combining tool responses for the model's next step.
+# Phase 5D terms
+
+- **Fan-out:** One graph step triggers multiple independent branches.
+- **Fan-in:** A synchronization step collects the completed branch outputs.
+- **Fork-join:** Split independent work, wait at a join barrier, then aggregate.
+- **Concurrency:** Tasks overlap in progress; it does not prove simultaneous remote execution.
+- **JoinNode:** Installed ADK node that waits for all predecessor nodes and emits outputs keyed by their names.
+- **Partial failure:** Overall research completed with one or two branch errors while retaining every branch outcome.
+- **Partial-success strategy:** Return completed branch outcomes alongside classified branch errors.
+- **Fail-fast strategy:** Stop the graph when an unexpected node or infrastructure exception propagates.
+- **No-results outcome:** A successful search with an empty dataset match; it is not an execution error.
+- **Critical path:** The longest dependency path that limits workflow completion time; live timings are not measured here.
+- **Concurrency limit:** `Workflow.maxConcurrency` caps graph-scheduled nodes; this workflow sets it to three.
+- **Race condition:** Incorrect behavior caused by order-dependent shared state. The workflow avoids shared result caches and tests reversed completion order.
