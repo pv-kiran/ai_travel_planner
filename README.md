@@ -43,11 +43,11 @@ npm run experiment:flight-structured
 
 It builds the project, reads `.env` without printing credentials, searches the fictional Kochi-to-Goa direct-flight dataset, and prints the structured result. The project owner reported three direct flight records from the live run. Automated tests use scripted models and make no Gemini requests. See [experiment evidence and limits](docs/experiments.md#live-flight-structured-output-compatibility--user-reported-pass).
 
-Phase 5D adds a standalone ADK graph that prepares requirements, fans out to the three structured research services, joins all branch outcomes, and returns one validated aggregate. The project owner reports a successful live `npm run experiment:parallel-research` run with complete Kochi-to-Goa flight, hotel, and activity results. This evidence does not establish remote Gemini concurrency or performance improvements. The opt-in experiment may make multiple Gemini requests and encounter rate limits. A completed result means the research branches completed, not that a trip fits its budget. See [Phase 5D experiment evidence](docs/experiments.md#user-reported-live-experiment-result).
+Phase 5D introduced the ADK graph that prepares requirements, fans out to three structured research services, joins outcomes, and returns a validated aggregate. Phase 5G invokes this existing graph for complete planning. The project owner reports a successful live research run with Kochi-to-Goa results; this does not establish remote Gemini concurrency or performance improvements. The experiment may make multiple Gemini requests and encounter rate limits. Research completion does not mean a trip fits its budget. See [Phase 5D experiment evidence](docs/experiments.md#user-reported-live-experiment-result).
 
 The deterministic suite passes **164 tests**, including 17 Phase 5E calculator tests. Tests establish ADK graph overlap and join synchronization with scripted models and controlled branch gates; remote Gemini concurrency and performance have not been verified.
 
-Phase 5E adds a pure budget calculator. It resolves selected IDs only from the current validated research result, then calculates whole-rupee INR expenses using application rules. It makes no Gemini or network requests and is not yet integrated into a graph or agent. The two-person room assumption and excluded expenses mean its result is a subtotal, not a guaranteed complete trip cost.
+Phase 5E added a pure budget calculator. It resolves selected IDs only from the current validated research result, then calculates whole-rupee INR expenses using application rules. Phase 5F uses it for itinerary validation and Phase 5G exposes that path through complete planning. The two-person room assumption and excluded expenses mean its result is a subtotal, not a guaranteed complete trip cost.
 
 ```powershell
 npm run experiment:budget-calculation
@@ -55,11 +55,11 @@ npm run experiment:budget-calculation
 
 This local demo needs no API key. For the documented Kochi–Goa selection it calculates ₹12,000 in modelled expenses, leaving ₹13,000 from the ₹25,000 budget. See [Phase 5E notes](docs/steps.md#phase-5e-deterministic-budget-calculator) and [validation experiments](docs/experiments.md#phase-5e-deterministic-budget-calculator).
 
-Phase 5F adds a standalone Itinerary Agent path. It checks research readiness, supplies only the validated requirements and available records, asks the model for record IDs, validates that selection, and passes it to the deterministic budget calculator. It is not connected to the production root agent or graph. Automated tests use a scripted model. The project owner reports one successful live Gemini experiment; this does not establish consistent selection quality or general live compatibility.
+Phase 5F introduced the Itinerary Agent path, which checks research readiness, supplies validated requirements and available records, asks for record IDs, validates them, and uses the deterministic budget calculator. Phase 5G now invokes that existing service from the complete planning path. Automated tests use scripted models; the project owner reports one successful live Phase 5F experiment, which does not establish consistent selection quality or general live compatibility.
 
 After configuring `.env`, the opt-in live experiment can be run with `npm run experiment:itinerary-planning`. It reuses local fictional research records and invokes only the Itinerary Agent. It may make a Gemini request; do not run it as part of the automated suite.
 
-The current deterministic suite passes **180 tests**: 164 existing tests plus 16 Phase 5F tests. These tests verify local ADK Runner wiring, schema construction, selection validation, and calculator integration. They do not establish live Gemini schema acceptance or selection quality.
+The Phase 5F baseline was 180 tests. Phase 5G adds 25 tests, for a current expected suite of **205 tests**. Scripted tests verify local Runner wiring, graph composition, strict result handling, and state isolation; they do not establish live Gemini routing or conversational quality.
 
 ## Requirements
 
@@ -95,6 +95,10 @@ For source control, `.adk/` is ignored because the Dev UI stores local session d
 ## Learning notes
 
 See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/steps.md), [architecture](docs/architecture.md), [experiments](docs/experiments.md), and [interview questions](docs/interview-questions.md).
+
+### Complete planning (Phase 5G)
+
+The Travel Intake Agent now exposes `plan_trip`. After an explicit complete-planning request, it reads validated requirements from the current session, runs the existing parallel research workflow, asks the Itinerary Agent to select available record IDs, and uses the deterministic calculator. The structured result includes selected authoritative records and distinguishes success, over budget, insufficient research, incomplete requirements, and errors. Planning data is execution-specific and is not saved in session state. Deterministic automated coverage is complete; live Dev UI experiments are pending for Phase 5H.
 
 ## Official references
 

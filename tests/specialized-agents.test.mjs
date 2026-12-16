@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   AgentTool,
   BaseLlm,
+  FunctionTool,
   InMemorySessionService,
   LlmAgent,
   Runner,
@@ -81,19 +82,21 @@ test('specialist factories create distinct LlmAgents with one correctly scoped t
   assert.ok(agents.every((agent) => agent.parentAgent === undefined));
 });
 
-test('production root preserves identity and uses two state tools plus three AgentTools', () => {
+test('production root preserves identity and registers two state tools, plan_trip, and three AgentTools', () => {
   assert.equal(rootAgent.name, 'travel_assistant');
   assert.equal(rootAgent.model, 'gemini-3.5-flash-lite');
   assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
     'update_travel_requirements',
     'get_travel_requirements',
+    'plan_trip',
     'flight_agent',
     'hotel_agent',
     'activity_agent',
   ]);
-  assert.ok(rootAgent.tools.slice(2).every((tool) => tool instanceof AgentTool));
+  assert.ok(rootAgent.tools[2] instanceof FunctionTool);
+  assert.ok(rootAgent.tools.slice(3).every((tool) => tool instanceof AgentTool));
   assert.ok(rootAgent.tools.every((tool) => !tool.name.startsWith('search_')));
-  for (const agentTool of rootAgent.tools.slice(2)) {
+  for (const agentTool of rootAgent.tools.slice(3)) {
     assert.deepEqual(agentTool._getDeclaration().parameters.required, ['request']);
     assert.equal(agentTool._getDeclaration().parameters.properties.request.type, 'STRING');
   }

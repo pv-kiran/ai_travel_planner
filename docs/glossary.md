@@ -1,5 +1,15 @@
 # Glossary
 
+## Phase 5G terms
+
+- **Workflow composition:** Combining existing workflows and services for a larger use case; Phase 5G combines research and itinerary planning.
+- **Planning tool (`plan_trip`):** A strict no-argument FunctionTool that reads validated session requirements and returns one structured outcome.
+- **Requirements snapshot:** An independent validated copy used through one planning run; later session changes do not alter it.
+- **Deterministic enrichment:** Resolving selected IDs only against the matching current research branch and attaching full authoritative records.
+- **Result propagation:** Returning the application result through a FunctionTool response for the root to present; final prose is still model generated.
+- **Planning outcome:** `success`, `over_budget`, `insufficient_research`, `incomplete_requirements`, or controlled `error`.
+- **Workflow-as-tool boundary:** Invocation choice is probabilistic; empty input and readiness validation are enforced by application code.
+
 ## Phase 2F terms
 
 - **Observability** — Using available execution records and measurements to understand system behavior.

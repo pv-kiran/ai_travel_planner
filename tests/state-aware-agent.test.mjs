@@ -107,24 +107,26 @@ const requirementsFromPrompt = (prompt) => {
   return JSON.parse(match[1]);
 };
 
-test('production intake agent identity, model, five tools, and dynamic provider are configured', () => {
+test('production intake agent identity, model, six tools, and dynamic provider are configured', () => {
   assert.equal(rootAgent.name, 'travel_assistant');
-  assert.match(rootAgent.description, /delegates fictional flight, hotel, and activity research/i);
+  assert.match(rootAgent.description, /plans complete fictional trips.*delegates independent research/i);
   assert.equal(rootAgent.model, 'gemini-3.5-flash-lite');
   assert.equal(typeof rootAgent.instruction, 'function');
   assert.deepEqual(rootAgent.tools.map(({ name }) => name), [
     'update_travel_requirements',
     'get_travel_requirements',
+    'plan_trip',
     'flight_agent',
     'hotel_agent',
     'activity_agent',
   ]);
-  assert.ok(rootAgent.tools.slice(2).every((tool) => tool instanceof AgentTool));
+  assert.ok(rootAgent.tools.slice(3).every((tool) => tool instanceof AgentTool));
   assert.ok(rootAgent.tools.every((tool) => !tool.name.startsWith('search_')));
-  assert.deepEqual(rootAgent.tools.slice(2).map((tool) => tool._getDeclaration().name), [
+  assert.deepEqual(rootAgent.tools.slice(3).map((tool) => tool._getDeclaration().name), [
     'flight_agent', 'hotel_agent', 'activity_agent',
   ]);
-  assert.ok(createTravelIntakeAgent().tools[2] !== rootAgent.tools[2]);
+  assert.equal(rootAgent.tools[2].name, 'plan_trip');
+  assert.ok(createTravelIntakeAgent().tools[3] !== rootAgent.tools[3]);
 });
 
 test('instruction provider uses only validated requirements and does not mutate state', () => {
@@ -207,7 +209,7 @@ test('instruction provider formats user-controlled instruction-like text as JSON
   assert.ok(instruction.includes(JSON.stringify(dangerousValue)));
 });
 
-test('instruction provider treats absent state as empty and fails clearly for malformed stored state', () => {
+test('instruction provider treats absent state as empty and exposes only a safe malformed-state marker', () => {
   const emptyInstruction = travelAssistantInstructionProvider({
     state: { has: () => false, get: () => undefined },
   });
@@ -217,12 +219,13 @@ test('instruction provider treats absent state as empty and fails clearly for ma
     isComplete: false,
   });
 
-  assert.throws(
-    () => travelAssistantInstructionProvider({
-      state: { has: () => true, get: () => ({ destination: '' }) },
-    }),
-    /Stored travel requirements are invalid; agent instructions could not be built/,
-  );
+  const malformedInstruction = travelAssistantInstructionProvider({
+    state: { has: () => true, get: () => ({ destination: '', privateField: 'do not expose' }) },
+  });
+  assert.deepEqual(requirementsFromPrompt(malformedInstruction), {
+    status: 'invalid', message: 'Saved requirements failed validation; do not treat them as empty or invent replacements.',
+  });
+  assert.equal(malformedInstruction.includes('privateField'), false);
 });
 
 test('Runner persists multi-turn requirements, refreshes instructions after tools, and supports updates and retrieval', async (t) => {

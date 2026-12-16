@@ -1,5 +1,23 @@
 # Concepts
 
+## Phase 5G — Workflow composition and grounded result propagation
+
+**Workflow composition** combines existing components into a larger use case. Here, `plan_trip` starts the existing ADK research graph, then passes its validated result to the Phase 5F planning service; the existing calculator remains the only financial authority.
+
+**Workflow as a tool** exposes an application operation at the conversational boundary. `plan_trip` accepts `{}` rather than model-generated trip fields, then reads the latest saved requirements from injected `Context`.
+
+**Intent-based routing** is model-driven selection among planning, standalone search, requirements management, and general conversation. A standalone hotel search must not launch full planning. Instructions guide routing but do not guarantee it; the tool readiness guard is deterministic.
+
+**Snapshot consistency** means one execution uses one validated copy of requirements. If session state changes during research, the current run continues on its snapshot and a later call uses the new value.
+
+**Deterministic result enrichment** resolves selected IDs from the exact research branches used for planning, then returns authoritative full records with the existing budget result. No original dataset fallback or second search occurs.
+
+**Response grounding** means the root receives structured selected records, expenses, statuses, and diagnostics. The final prose remains LLM-generated and is not guaranteed accurate merely because the tool result is validated.
+
+**Integration testing** checks components together. **End-to-end testing** follows the actual root Runner through `plan_trip`, the ADK graph, specialist Runner calls, FunctionTools, itinerary model, calculator, and enrichment. Scripted models verify runtime wiring, not live Gemini routing or language quality.
+
+Implementation: `src/tools/plan-trip.tool.ts` (guard and Context), `src/services/travel-planning.ts` (composition and isolated workflow Runner), `src/schemas/travel-plan.schema.ts` (outcomes and enrichment), and `tests/end-to-end-planning.test.mjs` (complete scripted path).
+
 ## Agent
 
 An agent combines a model with instructions and optional capabilities. Here, `rootAgent` in `agent.ts` gives Gemini a travel assistant role and clear limits.

@@ -6,6 +6,15 @@
 4. Why must the agent clarify whether a budget is per-flight, per-night, per-person, or for the whole trip?
 5. How do the Zod schemas and FunctionTools keep model-generated arguments within the search contracts?
 
+## Phase 5G — Complete planning integration
+
+1. **Why does `plan_trip` accept no trip fields?** It reads the latest validated `travelRequirements` through ADK Context, avoiding a stale or competing model-generated copy.
+2. **How does the complete path avoid duplicating business logic?** It runs the existing research Workflow, calls the existing itinerary planner (which uses the budget calculator), and enriches IDs from that same research result.
+3. **What keeps a plan consistent if session data changes mid-run?** A fresh validated requirements snapshot is passed into the workflow; the run does not keep reading mutable conversation state.
+4. **How are selected records authoritative?** Each ID is resolved only in its matching successful branch of the current `TravelResearchResult`; there is no source-dataset fallback.
+5. **What does the scripted end-to-end test establish?** Local ADK Runner and tool wiring through the full path, not live Gemini routing, extraction, or response quality.
+6. **Can a final answer still be inaccurate if tool data is valid?** Yes. The root generates natural language; structured data grounds it but does not formally validate every sentence.
+
 6. What can a Dev UI execution trace tell you, and what cannot be concluded if timing or event grouping was not recorded?
 7. How are runtime argument validation, argument accuracy, and final-answer grounding different?
 8. Why do multiple tool calls not automatically prove parallel execution?

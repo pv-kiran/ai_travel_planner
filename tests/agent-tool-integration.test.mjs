@@ -127,7 +127,7 @@ test('flight AgentTool runs the real specialist and FunctionTool and returns its
   });
 
   assert.deepEqual(rootModel.requests[0].toolNames, [
-    'activity_agent', 'flight_agent', 'get_travel_requirements', 'hotel_agent', 'update_travel_requirements',
+    'activity_agent', 'flight_agent', 'get_travel_requirements', 'hotel_agent', 'plan_trip', 'update_travel_requirements',
   ]);
   assert.deepEqual(flightModel.requests[0].toolNames, ['search_flights']);
   assert.deepEqual(flightModel.requests[0].contents, [

@@ -1,5 +1,52 @@
 # Phase 1 architecture
 
+## Phase 5G: integrated conversational planning
+
+The root agent retains its three specialist AgentTools and two requirements FunctionTools, and adds `plan_trip`. Standalone research still routes to a specialist. Complete planning runs only after model-driven intent routing and a deterministic tool readiness guard.
+
+```mermaid
+flowchart TD
+  U[User] --> R[Travel Intake Agent]
+  R -->|requirements update/read| S[(Session: travelRequirements)]
+  R -->|standalone search| AT[Flight, hotel, activity AgentTools]
+  R -->|explicit complete plan| PT[plan_trip FunctionTool]
+  PT --> G[Validate and snapshot requirements]
+  G --> W[Existing parallel research Workflow]
+  W --> I[Existing Itinerary Agent service]
+  I --> B[Existing deterministic budget calculator]
+  B --> E[Enrich IDs from current research records]
+  E --> R
+```
+
+`plan_trip` takes a strict empty object and reads current requirements through injected ADK `Context`. The application validates an independent snapshot and does not write planning data into the conversation session. It runs the existing graph once in a fresh `Runner` with a unique in-memory user/session, reads the `aggregate_travel_research` event output, then calls the existing itinerary planning service. Native nested Workflow composition from a FunctionTool was not assumed; the verified Runner path is a thin orchestrator around existing components.
+
+```mermaid
+sequenceDiagram
+  participant C as Conversational session
+  participant T as plan_trip
+  participant W as Isolated workflow Runner
+  participant I as Itinerary planning service
+  participant B as Budget calculator
+  C->>T: injected Context, no business arguments
+  T->>T: validate and snapshot travelRequirements
+  T->>W: serialized snapshot
+  W-->>T: aggregate event with TravelResearchResult
+  T->>I: validated research result
+  I->>B: selection + current research
+  B-->>I: validated budget result
+  I-->>T: selection and budget status
+  T->>T: enrich IDs from current research records
+  T-->>C: structured complete planning result
+```
+
+Session state contains only user-managed requirements. Research, selection, budget and enriched records exist only inside that invocation. If requirements change while a plan runs, it keeps its snapshot; a later invocation reads the new value. The LLM chooses whether to call `plan_trip`; this is not a deterministic authorization mechanism. The tool itself enforces complete validated requirements.
+
+Success and over-budget outcomes preserve the calculator result. Insufficient research preserves failed versus no-results diagnostics. Incomplete requirements return the established missing-field order. Expected failures use controlled codes; unexpected infrastructure failures are not silently made successful. No retry or replan occurs.
+
+Implementation: `src/tools/plan-trip.tool.ts`, `src/services/travel-planning.ts`, `src/schemas/travel-plan.schema.ts`, `src/agents/travel-intake.agent.ts`, and `src/instructions/travel-assistant.ts`. Scripted Runner integration tests cover composition; live Gemini routing and user-facing behavior remain pending Phase 5H.
+
+Version-specific SDK notes were checked against installed `@google/adk` 2.6.0 declarations/source: FunctionTool callbacks receive optional injected `Context`; `Runner` accepts a `Workflow` runnable and `runAsync` yields events; the graph exposes its aggregate result on the `aggregate_travel_research` event output. We use a new `InMemorySessionService`, unique user/session, and fresh Runner for each plan. ADK marks `Workflow` experimental. See the [ADK TypeScript guides](https://github.com/google/adk-js/blob/main/docs/guides/README.md), [FunctionTool source](https://github.com/google/adk-js/blob/main/core/src/tools/function_tool.ts), and [Runner source](https://github.com/google/adk-js/blob/main/core/src/runner/runner.ts); installed 2.6.0 remains the source of exact runtime findings.
+
 ```mermaid
 flowchart LR
   U[User message] --> UI[ADK Dev UI]
@@ -782,4 +829,4 @@ flowchart TD
   INVALID[Invalid research, output, selection, or calculation] --> ERR[error with controlled code]
 ```
 
-`success` means this selected combination's modelled subtotal fits the stated budget. It does not show that the trip is completely affordable or that the choice is optimal. The application does not search alternatives, retry, or replan. This path remains standalone; production agent and research graph wiring are unchanged. Integration is planned for Phase 5G.
+`success` means this selected combination's modelled subtotal fits the stated budget. It does not show that the trip is completely affordable or that the choice is optimal. The application does not search alternatives, retry, or replan. This was introduced as a standalone path in Phase 5F; Phase 5G now invokes the same service through `plan_trip` without changing its selection or calculator rules.

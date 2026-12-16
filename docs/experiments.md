@@ -1,5 +1,24 @@
 # Experiments and observations
 
+## Phase 5H — Complete workflow Dev UI checklist (pending)
+
+The following are planned manual Gemini experiments. They have **not** been run for Phase 5G. Inspect Dev UI events for actual tool names, arguments, structured responses, state changes, and final answers. Record only observed evidence. Multiple tool calls do not establish remote concurrency.
+
+| # | Prompt or sequence | Expected observation |
+|---|---|---|
+| 1 | “Plan a trip from Kochi to Goa for two travellers for three days with a total budget of ₹25,000. Find direct flights, hotels under ₹3,000 per night, and free activities.” | Requirements save, `plan_trip` executes, and output reflects actual mock records and calculated subtotal. |
+| 2 | “Plan a trip to Goa.” Then answer: “Kochi, ₹25,000, two travellers, three days.” | Agent asks for missing fields, saves the answer, and plans after successful update. |
+| 3 | “Find direct flights from Kochi to Goa under ₹5,000.” | Flight specialist only; no complete planning or requirements mutation. |
+| 4 | “Set my hotel preference to a minimum rating of 4.” | Requirements update only; no `plan_trip`. |
+| 5 | “Use my saved requirements to plan the trip.” | Tool reads current state and returns missing fields or executes complete planning. |
+| 6 | After explicitly setting a low budget: “Plan my trip.” | Report an actual over-budget candidate if returned; do not claim no affordable alternative or replan. |
+| 7 | “Plan a trip from Kochi to London for two travellers, three days, ₹25,000.” | Inadequate fictional research is reported without invented records. |
+| 8 | “Plan a one-day trip from Kochi to Goa for one traveller, ₹10,000.” | Planning can use a null hotel selection; this live behavior remains unverified. |
+| 9 | “What is the difference between a direct flight and a connecting flight?” | General answer without unnecessary planning or research calls. |
+| 10 | In a new session ask: “What are my current trip requirements?” | No state from another session is assumed. |
+
+**Status: pending.** No live Phase 5G requests were made. Automated scripted tests establish local application and ADK integration only, not live Gemini behavior.
+
 ## Verified Phase 1 baseline
 
 - **Agent response (user verified):** The first response introduced the agent as a travel assistant and acknowledged its limitations.

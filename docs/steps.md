@@ -1,5 +1,51 @@
 # Phase 1 implementation steps
 
+## Phase 5G — Complete workflow integration
+
+### What we implemented
+
+The Travel Intake Agent now has `plan_trip` alongside its existing requirements tools and three research AgentTools. Complete planning composes the existing parallel research graph, standalone itinerary planning service, and budget calculator. The response includes selected full records and a strict result status.
+
+### Why
+
+Users can request a complete plan conversationally while standalone searches and requirements updates remain separate. Reusing the existing validated components avoids duplicating research and financial logic.
+
+### How it works
+
+The FunctionTool accepts a strict empty object and reads `travelRequirements` through injected ADK Context. Missing state returns all missing fields; malformed or incomplete state does not trigger research or itinerary model calls. Complete state is parsed into an independent snapshot. A fresh in-memory `Runner` executes the existing research `Workflow` once; the orchestration service reads and validates the aggregate event output. The existing Phase 5F itinerary service checks research readiness, invokes its isolated Itinerary Agent when appropriate, validates selected IDs, and calls the existing calculator. Finally, IDs are resolved against that same research result. Planning outputs are not written to conversational session state.
+
+```mermaid
+flowchart LR
+  S[Session requirements] -->|read and validate| P[plan_trip]
+  P -->|incomplete| M[Missing fields]
+  P -->|snapshot| R[Research graph once]
+  R --> I[Itinerary planner]
+  I --> B[Existing calculator]
+  R --> E[Enrich IDs from current records]
+  B --> E
+  E --> O[Validated status and structured result]
+```
+
+The root instructions route explicit complete-planning intent after successful requirement updates. This routing is model-driven. Standalone searches and requirements updates do not automatically start planning. The deterministic tool guard checks readiness. A running plan retains its original snapshot if session requirements change; the next call reads updated state.
+
+### Implementation files
+
+- `src/tools/plan-trip.tool.ts` — empty parameters, injected Context, readiness guard, safe outcomes.
+- `src/services/travel-planning.ts` — snapshot, isolated workflow Runner/session, result extraction and validation, existing planner call.
+- `src/schemas/travel-plan.schema.ts` and `src/types/travel-plan.ts` — result contract and record enrichment.
+- `src/agents/travel-intake.agent.ts` and `src/instructions/travel-assistant.ts` — six-tool registration and routing guidance.
+- `tests/travel-planning.test.mjs` — composition, failure, enrichment, and isolation.
+- `tests/plan-trip-tool.test.mjs` — Context guard and root Runner routing.
+- `tests/end-to-end-planning.test.mjs` — integrated Runner/tools/graph with scripted model responses.
+
+### Validation and limitations
+
+The end-to-end scripted test exercises the root Runner, planning tool, existing graph Runner, three structured research agents and search FunctionTools, aggregator, itinerary agent, calculator, and enrichment without live Gemini calls. Installed ADK `Workflow` is experimental. We use a fresh `Runner` for the existing workflow rather than assuming an unsupported in-context nested workflow API. Malformed instruction-provider state is shown to the root only as a safe invalid marker so the planning tool can return its authoritative validation outcome.
+
+Phase 5H Dev UI checks are pending. Scripted tests cannot prove live intent routing, clarification quality, or accurate natural-language reporting. No retries, automatic replanning, persistent planning results, or real-world cost guarantees are implemented.
+
+**Phase 5G validation:** `npm test` passed **205 tests** (180 baseline plus 25 new tests), `npm run typecheck` passed, and `git diff --check` passed. Tests use scripted model responses and make no Gemini requests.
+
 1. **Initialized TypeScript and ESM** — `package.json` marks the project as an ES module and defines typecheck and ADK commands. `tsconfig.json` enables strict type checking.
 2. **Added ADK dependencies** — `@google/adk` provides the agent API. `@google/adk-devtools` provides the CLI and Dev UI. Zod v4 is compatible with this ADK release and is present for future schema use, but no tool uses it yet.
 3. **Kept credentials out of code** — `.env.example` documents `GOOGLE_GENAI_API_KEY`; `.gitignore` excludes `.env`.
