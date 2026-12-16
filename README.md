@@ -55,6 +55,12 @@ npm run experiment:budget-calculation
 
 This local demo needs no API key. For the documented Kochi–Goa selection it calculates ₹12,000 in modelled expenses, leaving ₹13,000 from the ₹25,000 budget. See [Phase 5E notes](docs/steps.md#phase-5e-deterministic-budget-calculator) and [validation experiments](docs/experiments.md#phase-5e-deterministic-budget-calculator).
 
+Phase 5F adds a standalone Itinerary Agent path. It checks research readiness, supplies only the validated requirements and available records, asks the model for record IDs, validates that selection, and passes it to the deterministic budget calculator. It is not connected to the production root agent or graph. Automated tests use a scripted model. The project owner reports one successful live Gemini experiment; this does not establish consistent selection quality or general live compatibility.
+
+After configuring `.env`, the opt-in live experiment can be run with `npm run experiment:itinerary-planning`. It reuses local fictional research records and invokes only the Itinerary Agent. It may make a Gemini request; do not run it as part of the automated suite.
+
+The current deterministic suite passes **180 tests**: 164 existing tests plus 16 Phase 5F tests. These tests verify local ADK Runner wiring, schema construction, selection validation, and calculator integration. They do not establish live Gemini schema acceptance or selection quality.
+
 ## Requirements
 
 - Node.js 24.13 or newer

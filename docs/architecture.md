@@ -699,7 +699,7 @@ Tests use promise gates to prove all three branches start before any gate is rel
 ```mermaid
 flowchart LR
   T[Phase 5D aggregate result] --> B[Phase 5E deterministic budget calculation]
-  B --> I[Planned Phase 5F Itinerary Agent integration]
+  B --> I[Planned Phase 5G integration]
 ```
 
 The project owner reports that the live opt-in experiment returned three direct flights, one hotel and one free activity, with overall `success` and preserved trip requirements. This is user-reported execution evidence; it does not establish branch ordering, all branch lifecycle events, or remote Gemini parallelism. Controlled tests separately verify local asynchronous overlap. The Phase 5D workflow is standalone and is not registered with the production conversational agent. It uses the existing Phase 5B preparation nodes and Phase 5C structured research services. References: [ADK TypeScript guides](https://github.com/google/adk-js/tree/main/docs/guides), [ADK workflow graph implementation](https://github.com/google/adk-js/tree/main/core/src/workflow), and the [ADK graph workflow guide](https://google.github.io/adk-docs/graphs/). Installed package 2.6.0 source was checked for runtime claims.
@@ -737,5 +737,49 @@ For overnight trips, rooms are `ceil(travellers / 2)` and nights are `durationDa
 ```mermaid
 flowchart LR
   G[Phase 5D research result] --> B[Phase 5E deterministic calculator]
-  B --> I[Planned Phase 5F Itinerary Agent integration]
+  B --> I[Planned Phase 5G integration]
 ```
+
+## Phase 5F: standalone Itinerary Agent
+
+```mermaid
+flowchart TD
+  R[TravelResearchResult] --> V[Validate research contract]
+  V --> Q{Required research ready?}
+  Q -->|No| D[insufficient_research with no-results/error diagnostics]
+  Q -->|Yes| C[Assemble deterministic context]
+  C --> A[Fresh Itinerary Agent + Runner/session]
+  A --> S[Structured ID-only selection]
+  S --> Z[Strict application validation]
+  Z --> B[Existing deterministic budget calculator]
+  B --> O[success or over_budget result]
+```
+
+```mermaid
+flowchart LR
+  RR[Validated requirements] --> CT[Planning context]
+  F[Successful flight records] --> CT
+  H[Successful hotel records] --> CT
+  A[Successful activity records] --> CT
+  E[Research outcome statuses] --> CT
+  CT --> M[Model returns only IDs]
+  M --> X[Resolve against the same research result]
+  X --> BC[Calculate and validate expenses]
+```
+
+`src/services/itinerary-planning.ts` validates readiness before creating a model run. Flights are always required; hotels are required only for overnight trips. Activity results are optional. Completed no-results searches and failed branches remain distinguishable in insufficient-research diagnostics. A one-day trip supplies `hotelId: null` as the required selection.
+
+`src/services/itinerary-context.ts` builds a new JSON context from successful domain records only. It excludes prior conversation, datasets, credentials, and unrelated state. Research values remain data, even when a record description resembles an instruction; this separation reduces confusion but is not a security guarantee. The model receives rules and selection constraints with the records.
+
+The fresh `itinerary_agent` has no tools and no `outputKey`. In installed ADK 2.6.0, its Zod `outputSchema` is converted to a model response schema; tests inspect the actual scripted model request and confirm `hotelId` is nullable. The project owner later reported a successful live Gemini request and structured selection for an overnight trip. That experiment does not test live `null` hotel handling or establish compatibility for every response. The application still parses the output with `itinerarySelectionSchema`, resolves every ID, then calls `calculateTravelBudget`.
+
+```mermaid
+flowchart TD
+  S[Validated selection] --> BC[Existing Phase 5E calculator]
+  BC -->|within budget| OK[success]
+  BC -->|over budget| OVER[over_budget]
+  RESEARCH[Missing required research] --> INSUFF[insufficient_research]
+  INVALID[Invalid research, output, selection, or calculation] --> ERR[error with controlled code]
+```
+
+`success` means this selected combination's modelled subtotal fits the stated budget. It does not show that the trip is completely affordable or that the choice is optimal. The application does not search alternatives, retry, or replan. This path remains standalone; production agent and research graph wiring are unchanged. Integration is planned for Phase 5G.

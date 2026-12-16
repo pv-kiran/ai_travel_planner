@@ -12,7 +12,8 @@
     "test": "npm run build && node --test --test-isolation=none",
     "experiment:flight-structured": "npm run build && node --env-file=.env dist/src/experiments/flight-structured-output.js",
     "experiment:parallel-research": "npm run build && node --env-file=.env dist/src/experiments/parallel-research.js",
-    "experiment:budget-calculation": "npm run build && node dist/src/experiments/budget-calculation.js"
+    "experiment:budget-calculation": "npm run build && node dist/src/experiments/budget-calculation.js",
+    "experiment:itinerary-planning": "npm run build && node --env-file=.env dist/src/experiments/itinerary-planning.js"
   },
   "dependencies": {
     "@google/adk": "^2.6.0",

@@ -225,3 +225,16 @@
 - **Partial research:** Some domains can fail while records from successful required domains remain usable.
 - **Modelled subtotal:** Included calculator costs; excludes return travel, meals, local transport, taxes/fees, insurance, and other omitted expenses.
 - **Authoritative research result:** The current validated records used for ID resolution. This boundary trusts Phase 5C/5D; schema validation alone does not prove external record provenance.
+
+## Phase 5F terms
+
+- **Agentic planning:** Model reasoning that chooses from supplied candidates; the Itinerary Agent selects record IDs from current research.
+- **Context assembly:** Deterministically packaging validated requirements, available records, and rules for one model request.
+- **Constraint satisfaction:** Checking that a proposed choice obeys hard rules while considering soft preferences.
+- **Structured generation:** Asking an LLM for a constrained response shape, followed by application validation.
+- **Referential validation:** Checking IDs against their authoritative current result branch.
+- **Semantic validation:** Checking that a structurally valid selection makes sense for the trip, such as hotel required only for overnight stays.
+- **Feasible candidate:** A selected itinerary whose modelled cost is within budget; this does not include excluded expenses.
+- **Mandatory post-validation:** Application checks performed after model generation before its output is trusted.
+- **Research readiness:** Checking required domain outcomes before invoking a planning model.
+- **Execution isolation:** Giving each planning run fresh agent and in-memory Runner/session resources, with no saved output key.

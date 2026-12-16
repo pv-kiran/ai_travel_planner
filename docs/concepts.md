@@ -449,3 +449,33 @@ JavaScript numbers use floating-point representation. This calculator accepts wh
 **Partial research handling** means selected expenses require successful source records. If activity research failed but no activities were selected, available flight and hotel costs can still be calculated. A required unavailable flight or hotel never becomes a zero-cost item. `BudgetCalculationError` distinguishes invalid contracts, invalid selections, unavailable research, unsupported amounts, and unsafe arithmetic.
 
 For the reference example: flight `4,200 × 2 = 8,400`; hotel `1,800 × 1 room × 2 nights = 3,600`; free activity `0 × 2 = 0`; total `12,000 INR`. The two-person room rule is an application assumption, not verified capacity. Return flights, meals, local transportation, taxes/fees, insurance, and other unmodelled expenses are excluded; this is a subtotal, not a guaranteed trip cost.
+
+## Phase 5F — Itinerary Agent
+
+**Agentic planning** uses model reasoning to choose among supplied candidates. The Itinerary Agent picks IDs from the existing flight, hotel, and activity records; it does not research new options. See `src/agents/itinerary.agent.ts`.
+
+**Context assembly** creates the bounded input for one model invocation. We include validated trip requirements, successful research records, branch outcomes, and approved pricing rules. For example, a failed activity branch contributes its status but no selectable activity records. `src/services/itinerary-context.ts` assembles this context.
+
+**Context grounding** means choices are based on supplied records. The application resolves every returned ID against the same research result. Record text is still untrusted data; delimiting it as JSON and telling the model to treat it as data does not guarantee protection from prompt injection.
+
+**Constraint satisfaction** checks whether a proposed selection follows required rules. A **hard constraint** must be obeyed, such as selecting one available flight or using a null hotel for a one-day trip. A **soft constraint** guides preference, such as choosing a higher rating or lower price.
+
+**Multi-objective reasoning** balances multiple goals instead of maximizing one score. The agent is instructed to consider cost, convenience, trip preferences, ratings, and activity attributes; the project does not claim optimal selection.
+
+**Structured generation** requests a response with a known shape. This agent returns `{ flightId, hotelId, activityIds }`, not prices or calculated totals. ADK 2.6.0 locally constructs a `responseSchema` for this tool-free agent. The nullable `hotelId` schema was observed in scripted request tests. The project owner reports one successful live overnight request; live null-hotel handling remains unverified.
+
+**Referential validation** checks that each ID exists in the corresponding current research branch. **Semantic validation** additionally checks that the selection is usable for this trip, including a hotel for overnight trips and no hotel for a one-day trip. `calculateTravelBudget` performs authoritative record resolution and the service reports invalid selections rather than repairing them.
+
+A **feasible candidate** has a calculated modelled subtotal no higher than the total trip budget. An **infeasible candidate** is a valid over-budget selection, returned as `over_budget`; it does not prove that no affordable combination exists.
+
+**Deterministic optimization versus LLM reasoning:** the model proposes a candidate, while code calculates money and determines feasibility. No exhaustive search or optimality proof is implemented. The existing Phase 5E calculator performs the arithmetic.
+
+**Mandatory post-validation** means checking a model proposal before using it. The planner validates the research input, readiness, structured IDs, record membership, trip-duration hotel rule, and calculator result after generation. `src/services/itinerary-planning.ts` owns this sequence.
+
+**Planning result discriminated union** identifies the outcome with `status`: `success`, `over_budget`, `insufficient_research`, or `error`. For example, a missing overnight hotel result produces an insufficient-research diagnostic that distinguishes `no_results` from a failed branch.
+
+**Research readiness** checks that required information exists before paying for a model call. This project always requires a successful flight result and requires successful hotel results only for overnight trips. Activities are optional; failed activity research does not block a plan with no selected activities.
+
+**Execution isolation** gives each planning run a new agent, Runner, in-memory session, user ID, and context. No output key or planning state is persisted. Repeated and overlapping scripted Runner tests verify that one invocation's records are not placed in another's request.
+
+The live command is `npm run experiment:itinerary-planning`. The project owner reports one successful run, documented in `docs/experiments.md`. Scripted tests show local Runner integration; the single live result does not establish consistent selection quality, optimality, or real-world affordability.

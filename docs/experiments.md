@@ -407,3 +407,43 @@ Expected deterministic output:
 The command is a local demonstration; no live experiment or Gemini compatibility test is involved. Automated Node tests independently exercise the calculation and edge cases. This deterministic evidence does not verify hotel inventory, real-world room capacity, or omitted trip expenses.
 
 **Phase 5E validation:** baseline was 147 passing tests. `npm test` passed **164 tests** (17 new calculator tests), and `npm run typecheck` passed. The demo command printed the expected quantities and subtotals: flight 8,400 INR, accommodation 3,600 INR, activities 0 INR, total 12,000 INR, remaining budget 13,000 INR, within budget `true`. No Gemini calls were required or made for this phase.
+
+## Phase 5F — Itinerary Agent (user-reported live experiment completed)
+
+The deterministic automated suite uses a scripted model and does not call Gemini. The live compatibility experiment is opt-in:
+
+```powershell
+npm run experiment:itinerary-planning
+```
+
+It uses an existing fictional-data fixture for Kochi to Goa, two travellers, three days, a 25,000 INR budget, direct-flight records, Palm Route Guesthouse, and North Shore Beach Walk. The fixture is built from existing records and validated research adapters. It does not rerun flight, hotel, or activity research. The command invokes the Itinerary Agent only and prints requirements, available IDs, model selection, deterministic budget result, and final status. `.env` provides credentials but is never printed.
+
+**Status: completed, based on project-owner report.** The project owner executed the command above using `gemini-3.5-flash-lite` with backend `GEMINI_API` at request timestamp `2026-12-16T10:54:17.249Z`. Gemini accepted the structured output request. The returned selection used available IDs, and the deterministic budget calculation matched the expected result. The final planning status was `success`; the reported final output contained no fabricated records or prices.
+
+Requirements supplied to the experiment were: departure Kochi, destination Goa, two travellers, three days, total budget 25,000 INR, maximum flight stops 0, maximum hotel price 3,000 INR per night, and maximum activity price 0 INR per person. Available record IDs were `FL-KOC-GOA-001`, `FL-KOC-GOA-002`, `FL-KOC-GOA-005`, `HT-GOA-001`, and `AC-GOA-001`.
+
+The project owner reported this planning result:
+
+```json
+{
+  "selection": {
+    "flightId": "FL-KOC-GOA-001",
+    "hotelId": "HT-GOA-001",
+    "activityIds": ["AC-GOA-001"]
+  },
+  "budget": {
+    "currency": "INR",
+    "quantities": { "travellers": 2, "rooms": 1, "nights": 2 },
+    "totalBudget": 25000,
+    "breakdown": { "flights": 8400, "accommodation": 3600, "activities": 0 },
+    "totalCost": 12000,
+    "remainingBudget": 13000,
+    "isWithinBudget": true
+  },
+  "status": "success"
+}
+```
+
+This is user-reported live evidence, not an experiment independently executed by Codex. It demonstrates one successful structured selection and deterministic calculation for an overnight trip. It does not demonstrate live `null` `hotelId` handling, guaranteed optimality, complete real-world affordability, consistent behaviour across repeated executions, live failure recovery, or any exact latency, token usage, or model-call counts. No such measurements or traces were supplied. A valid selection using the example IDs produces the documented 12,000 INR modelled subtotal, but this does not cover excluded expenses or prove that other combinations were considered.
+
+Deterministic tests verified local Runner wiring and the model-facing schema, including nullable `hotelId`; the user-reported live run adds evidence that Gemini accepted a structured request for this overnight case. It does not establish live null handling or general compatibility. No exact model traces, latency, token usage, or call counts are claimed. Full automated test suite: **180 passed** (164 existing + 16 Phase 5F); typecheck passed. Automated tests do not call Gemini.

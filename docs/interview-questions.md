@@ -84,3 +84,11 @@
 3. **How are room quantities determined?** This MVP uses `ceil(travellers / 2)` rooms for overnight trips, an application assumption rather than verified hotel capacity.
 4. **Why use safe integers for INR?** Only whole rupees are supported; fractional or unsafe values are rejected rather than rounded.
 5. **Is an over-budget result an error?** No. It returns a negative balance and `isWithinBudget: false`; invalid selections or unsafe arithmetic are errors.
+
+## Phase 5F interview questions
+
+1. **Why does the planner receive assembled context instead of conversation history?** It needs only validated trip requirements, current research outcomes, and records relevant to this selection.
+2. **Why validate model-selected IDs after using `outputSchema`?** Schema shape does not prove that an ID exists in the current domain results or follows the trip's hotel rule.
+3. **What happens if flights or an overnight hotel have no results?** Planning stops before the model call and returns `insufficient_research` with a `no_results` or error diagnostic.
+4. **Who decides whether the selection fits the budget?** The existing deterministic calculator computes costs; the application sets `success` or `over_budget`.
+5. **Does `success` prove optimality or complete affordability?** No. It means this candidate's modelled subtotal fits; excluded expenses and alternative combinations are not evaluated.

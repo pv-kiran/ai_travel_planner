@@ -492,3 +492,56 @@ The calculator resolves only current research results; it does not search the da
 The service is independent of ADK, sessions, tools, graph nodes, and LLMs. No production agent or research workflow was changed, and the calculator is not yet integrated into either. `npm run experiment:budget-calculation` demonstrates the reference result locally without `.env` or API credentials.
 
 **Phase 5E validation:** baseline was 147 passing tests. The full suite passed **164 tests** (17 new calculator tests); typecheck and Git diff checks passed. `npm run experiment:budget-calculation` produced the reference output below without an API key or Gemini call.
+
+## Phase 5F — Itinerary Agent
+
+### What and why
+
+We added a standalone planning path that asks an LLM to select from current authoritative research records. The model returns only record IDs; application code verifies them and computes expenses. This separates candidate reasoning from exact financial arithmetic.
+
+### How it works
+
+The path validates the aggregate research result first. A successful flight branch is always required; a successful hotel branch is required only for an overnight trip. Missing required research returns `insufficient_research` with a diagnostic that preserves `no_results` versus a failed branch, without invoking the model.
+
+When research is ready, the context assembler creates a new JSON value with validated requirements, successful branch records, research outcomes, pricing rules, and selection constraints. The fresh tool-free Itinerary Agent receives this as its only user message. ADK's `outputSchema` describes an ID-only selection, including nullable `hotelId`; the service also parses that output in application code. The existing Phase 5E calculator resolves selected IDs in those same research records, applies pricing rules, and determines `success` or `over_budget`.
+
+```mermaid
+sequenceDiagram
+  participant P as Planning service
+  participant C as Context assembler
+  participant R as ADK Runner and Itinerary Agent
+  participant V as Selection validator
+  participant B as Phase 5E budget calculator
+  P->>P: Validate research and readiness
+  P->>C: Assemble bounded JSON context
+  C-->>P: Requirements, records, outcomes, rules
+  P->>R: One isolated invocation
+  R-->>P: Structured selection with IDs only
+  P->>V: Strict schema and record checks
+  V-->>P: Valid selection
+  P->>B: Research result + selected IDs
+  B-->>P: Validated deterministic expenses
+  P-->>P: success or over_budget
+```
+
+### Implementation files
+
+- `src/agents/itinerary.agent.ts` - fresh `itinerary_agent`, model and selection output schema; no tools or output key.
+- `src/instructions/itinerary.ts` - role, selection rules, pricing semantics, and untrusted-data instruction.
+- `src/services/itinerary-context.ts` - deterministic cloned context assembly and JSON serialization.
+- `src/schemas/itinerary-planning.schema.ts` - context and strict planning-result contracts.
+- `src/types/itinerary-planning.ts` - inferred planning types.
+- `src/services/itinerary-planning.ts` - readiness check, isolated Runner call, selection validation, calculator call, and status derivation.
+- `src/services/budget-calculator.ts` and its schemas - reused as the sole authoritative arithmetic implementation.
+- `src/experiments/itinerary-planning.ts` and `package.json` - opt-in experiment using existing mock records; it calls only the Itinerary Agent.
+- `tests/itinerary-planning.test.mjs` - deterministic ADK Runner tests with a scripted model.
+
+### ADK findings, evidence, and limitations
+
+Installed ADK 2.6.0 declares `LlmAgent.outputSchema` as a Zod v3/v4 object or Google GenAI Schema. For this tool-free agent, local scripted model requests include a `responseSchema`; the generated declaration marks all three selection fields required and `hotelId` nullable. The installed request processor can use native response schemas in supported configurations and has a `set_model_response` fallback where tools/transfer targets prevent native response schemas. This no-tool run did not use that fallback. Zod refinements are not treated as a substitute for application validation: the service parses output with `itinerarySelectionSchema` and then resolves every ID through the existing calculator.
+
+Runner tests use a scripted `BaseLlm` and actual `Runner`, `InMemorySessionService`, and `LlmAgent`. They cover successful selection, malformed and absent output, wrong IDs, budget outcomes, readiness short-circuiting, partial research, and concurrent isolated contexts. The agent has no `outputKey`; each call gets new in-memory resources. These tests verify local SDK wiring and schema request construction, not live Gemini acceptance or selection quality.
+
+`npm run experiment:itinerary-planning` is the opt-in live experiment. The project owner ran it successfully with the configured model; see `docs/experiments.md` for the reported selection and calculation. This single run does not prove optimality, complete trip affordability, null-hotel handling, repeated-run consistency, or successful recovery. The agent is not integrated into the production root or graph. Official references: [ADK TypeScript LlmAgent source](https://github.com/google/adk-js/blob/main/core/src/agents/llm_agent.ts), [request schema processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/basic_llm_request_processor.ts), and the [ADK agent data handling guide](https://google.github.io/adk-docs/agents/llm-agents/#data-handling). The installed 2.6.0 package was used for version-specific findings.
+
+**Phase 5F validation:** baseline was 164 passing tests. `npm test` passed **180 tests** (16 new tests); `npm run typecheck` passed. The project owner separately reported a successful live experiment; automated tests remain scripted and do not call Gemini.
