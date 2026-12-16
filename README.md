@@ -104,6 +104,10 @@ The Travel Intake Agent exposes `plan_trip`. After an explicit complete-planning
 
 The project owner initially reported hotel `MODEL_EXECUTION_FAILED` outcomes in two planning experiments. The later diagnostic runs and remaining checklist scenarios were reported as passing, for ten owner-reported live passes overall. The original failure could not be reproduced, so its cause remains unknown; transient failure is a hypothesis and rate limiting is unconfirmed. No live failure diagnostics have been captured. Opt-in, sanitized diagnostic summaries are available by setting `$env:TRAVEL_RESEARCH_DEBUG = 'true'`; details and hotel experiment commands are in [docs/experiments.md](docs/experiments.md#isolated-hotel-agent-diagnostics). No model, schema, concurrency, or search behavior changes were required. Phase 5 is complete; Phase 6 — Production Reliability is next.
 
+### Phase 6B error classification
+
+Structured research now has an internal, strict `ClassifiedError` contract for validation, provider, network, structured-output, tool, internal, and unknown failures. It records a conservative retryability label (`retryable`, `non_retryable`, or `conditional`) for future policy use; it does not retry. A per-execution ADK plugin observes original model/tool exceptions and returns `undefined`, preserving ADK's normal error handling. Safe classification fields can be included in existing local diagnostics. Public research result shapes and error codes remain unchanged. Unknown errors default to non-retryable; a generic HTTP 429 is conditional, and `RESOURCE_EXHAUSTED` alone is ambiguous. The historical Hotel Agent cause remains unknown. See [docs/steps.md](docs/steps.md) and [docs/concepts.md](docs/concepts.md).
+
 ## Official references
 
 - [ADK TypeScript quickstart](https://google.github.io/adk-docs/get-started/typescript/)

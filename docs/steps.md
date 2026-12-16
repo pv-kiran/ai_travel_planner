@@ -601,3 +601,48 @@ Runner tests use a scripted `BaseLlm` and actual `Runner`, `InMemorySessionServi
 `npm run experiment:itinerary-planning` is the opt-in live experiment. The project owner ran it successfully with the configured model; see `docs/experiments.md` for the reported selection and calculation. This single run does not prove optimality, complete trip affordability, null-hotel handling, repeated-run consistency, or successful recovery. The agent is not integrated into the production root or graph. Official references: [ADK TypeScript LlmAgent source](https://github.com/google/adk-js/blob/main/core/src/agents/llm_agent.ts), [request schema processor](https://github.com/google/adk-js/blob/main/core/src/agents/processors/basic_llm_request_processor.ts), and the [ADK agent data handling guide](https://google.github.io/adk-docs/agents/llm-agents/#data-handling). The installed 2.6.0 package was used for version-specific findings.
 
 **Phase 5F validation:** baseline was 164 passing tests. `npm test` passed **180 tests** (16 new tests); `npm run typecheck` passed. The project owner separately reported a successful live experiment; automated tests remain scripted and do not call Gemini.
+
+## Phase 6B — Error classification and failure boundaries
+
+### What we implemented
+
+We added a strict internal `ClassifiedError` contract and deterministic adapters for original exceptions, ADK error events, and known application failures. Structured research now exposes an internal detailed outcome containing both the existing public result and its optional classification. The existing `runFlightResearch`, `runHotelResearch`, and `runActivityResearch` signatures and public result shapes remain unchanged.
+
+### Why
+
+Phase 6C will need safe, stable failure information to decide whether recovery is appropriate. The classifier must not retry by itself or expose raw provider details. The earlier Hotel Agent failure remains undiagnosed; no live failure diagnostics were captured.
+
+### How it works
+
+Each structured research execution creates a fresh `ResearchErrorCapturePlugin` for its Runner. ADK's `onModelErrorCallback` and `onToolErrorCallback` expose the original exceptions; callbacks record only a safe normalized classification and return `undefined`, retaining ADK's default error conversion. The executor prefers a unique captured exception over its associated error event, uses known application stage for locally generated validation/output failures, and otherwise classifies allowlisted event codes. Unknown evidence defaults to non-retryable. HTTP 429 is conditional; `RESOURCE_EXHAUSTED` alone does not establish temporary throttling versus exhausted quota.
+
+Classification happens even when `TRAVEL_RESEARCH_DEBUG` is disabled. If enabled, diagnostics may include category, normalized code, retryability, and validated HTTP status alongside existing safe fields. No raw message, prompt, stack, tool payload, or session state is included. The classification label does not trigger another call. Existing public error contracts, success/no-results behavior, Runner cleanup, and graph/concurrency behavior remain unchanged.
+
+```mermaid
+sequenceDiagram
+  participant S as Structured research executor
+  participant R as Per-execution ADK Runner
+  participant P as Error capture plugin
+  participant C as Classifier
+  S->>R: Execute specialist and search tool
+  R->>P: Original model/tool exception callback
+  P->>C: Classify allowlisted exception evidence
+  C-->>P: Safe ClassifiedError
+  P-->>R: undefined (keep ADK default behavior)
+  R-->>S: Normal ADK event or tool response
+  S->>C: Classify event/application failure if needed
+  S-->>S: Return unchanged public result + internal classification
+```
+
+### Implementation files
+
+- `src/schemas/classified-error.schema.ts` — strict category, code, retryability, safe message, and optional HTTP status contract.
+- `src/services/research-error-classifier.ts` — exception, ADK event, and application failure adapters; bounded cause inspection and conservative fallback.
+- `src/services/research-error-capture.plugin.ts` — isolated original exception capture through ADK callbacks.
+- `src/services/structured-research.ts` — per-run plugin registration, internal detailed outcomes, public result compatibility, and safe diagnostic fields.
+- `tests/research-error-classifier.test.mjs` — policy matrix, schema constraints, ambiguous/unknown evidence, and sensitive-data checks.
+- `tests/structured-research-error-classification.test.mjs` — actual offline Runner and tool callback behavior, isolation, diagnostics-independent classification, and close rejection behavior.
+
+### Validation and limits
+
+Validation uses scripted models and offline SDK error objects; no live Gemini request was made. The full suite passes **232 tests** (213 baseline plus 19 new Phase 6B tests), and typechecking and `git diff --check` pass. These tests verify local ADK callback wiring, not the historical failure's cause or live provider behavior. Structured quota evidence is not available, so the classifier cannot reliably separate temporary throttling from exhausted quota. The installed GenAI client accepts optional `retryOptions`; ADK's `GoogleLlm` forwards these only when configured, and the production agent/model configuration does not set them. Therefore no GenAI HTTP retry policy is configured by this application path. The existing `runner.close()` rejection still escapes via the existing `finally` behavior and is tested separately. Phase 6C can consume normalized classifications to build a recovery policy; this phase adds none.

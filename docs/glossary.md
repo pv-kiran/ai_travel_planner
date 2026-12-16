@@ -259,3 +259,14 @@
 - **Owner-reported experiment** — A live outcome reported by the project owner, distinct from automated tests or independent execution by Codex.
 - **Transient failure hypothesis** — A possible temporary execution fault; the original hotel failure was not reproduced, so this is not a confirmed cause.
 - **Phase 5 completion** — Phases 5A–5H, 213 automated tests, and ten owner-reported live passes; Phase 6 — Production Reliability is next.
+
+## Phase 6B terms
+
+- **Error classification** — Deterministic mapping from recognized failure evidence to a safe category and code; implemented in `src/services/research-error-classifier.ts`.
+- **Error normalization** — Removing raw details and representing a failure with the strict `ClassifiedError` schema in `src/schemas/classified-error.schema.ts`.
+- **Retryability** — `retryable`, `non_retryable`, or `conditional` recovery eligibility label; it does not trigger another attempt.
+- **Error boundary** — The structured research executor's mapping between internal classification and unchanged public research results.
+- **Execution-scoped plugin** — A fresh ADK `BasePlugin` instance attached to one research Runner to capture that execution's original model/tool exceptions.
+- **ADK error event** — A Runner event containing normalized error fields; event code is allowlisted evidence, while arbitrary error message text is not.
+- **Evidence precedence** — Rule that prefers recognized original exceptions over lossy events when unambiguous, and known application-stage evidence for locally generated failures.
+- **Conservative fallback** — Unsupported or ambiguous evidence maps to a non-retryable unknown classification; generic HTTP 429 remains conditional.

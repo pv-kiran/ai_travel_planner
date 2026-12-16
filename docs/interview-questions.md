@@ -116,3 +116,12 @@
 3. **Have live failure diagnostics been validated?** No. The failure did not recur, so the diagnostic failure path has not been exercised live.
 4. **What does the ten-pass live report mean?** It records project-owner observations, separate from 213 deterministic automated tests; no unreported traces or measurements should be inferred.
 5. **Is Phase 5 complete, and what comes next?** Yes, Phases 5A–5H are complete. Phase 6 — Production Reliability is next; retries and fallbacks are not yet implemented.
+
+## Phase 6B interview questions
+
+1. **Why normalize errors?** Provider exceptions, ADK events, and application validation failures have different shapes; a strict safe contract gives later policy code a stable input. See `src/schemas/classified-error.schema.ts`.
+2. **Does `retryable` mean the classifier retries?** No. It labels evidence for a future policy; Phase 6B executes no retries.
+3. **How are original ADK exceptions captured?** A per-research Runner plugin observes `onModelErrorCallback` and `onToolErrorCallback`, stores only a normalized classification, and returns `undefined` to preserve ADK's default handling.
+4. **How are conflicts resolved?** Known application stage is used for application failures; otherwise a unique captured exception takes precedence over its event. Ambiguous events use allowlisted codes only; message text is not evidence.
+5. **Why is HTTP 429 conditional?** A generic status does not distinguish temporary throttling from exhausted quota. `RESOURCE_EXHAUSTED` alone is insufficient, so it does not establish retryability.
+6. **Did this diagnose the prior hotel incident?** No. It was not reproduced; its cause remains unknown. The deterministic tests do not call Gemini.

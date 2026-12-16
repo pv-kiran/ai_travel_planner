@@ -838,3 +838,25 @@ The shared structured research executor in `src/services/structured-research.ts`
 The owner reports all ten Phase 5H live scenarios passed. The first complete-planning and multi-turn attempts had partial Hotel Agent failures, then passed on retest. The original failure could not be reproduced; its cause remains unknown, transient failure is only a hypothesis, rate limiting is unconfirmed, and the live failure-diagnostic path has not been exercised. No model, schema, concurrency, or search behavior changes were needed. See `docs/experiments.md` for the user-reported outcome list and evidence limits.
 
 Phases 5A–5H complete the workflow-orchestration learning phase. The automated suite passes 213 tests; they are deterministic local checks, not live behavioral evidence. Known limits remain: ADK `Workflow` is experimental, no automatic retries/fallback/replanning exist, planning results are not persisted, calculator costs cover only modelled expenses, and itinerary selection is not guaranteed globally optimal. Phase 6 — Production Reliability is next.
+
+## Phase 6B: structured research error classification
+
+Classification is an internal layer inside the structured research executor only. `src/services/structured-research.ts` turns known validation/output/tool failures, ADK error events, and caught Runner exceptions into a safe normalized classification. Existing public `ResearchResult` values and error codes do not change. Classification is returned alongside the internal detailed execution outcome for future recovery policy; it does not initiate recovery.
+
+Each research execution creates a new `ResearchErrorCapturePlugin` and registers it with its own Runner. The ADK 2.6.0 `onModelErrorCallback` and `onToolErrorCallback` receive the original `Error`; each callback classifies allowlisted evidence and returns `undefined`, leaving ADK's default model error event or tool error response in place. The plugin stores only normalized classifications scoped to invocation IDs. It does not keep prompts, arguments, results, raw messages, or shared global error state.
+
+```mermaid
+flowchart LR
+  E[Original model/tool exception] --> P[Execution-scoped plugin]
+  A[ADK error event] --> C[Deterministic classifier]
+  P --> C
+  V[Known application failure] --> C
+  C --> N[Strict ClassifiedError]
+  N --> I[Internal research outcome]
+  I --> R[Existing public ResearchResult mapping]
+  I -. optional safe fields .-> D[Opt-in local diagnostics]
+```
+
+Evidence precedence is conservative: known application stage determines application-created validation or output failures; for a single error event in one invocation, a captured recognized original exception is preferred; ambiguous or lossy event evidence is classified from allowlisted `errorCode`; message text is never evidence. Unknown and unsupported codes are non-retryable. Generic 429 is conditional. No structured evidence currently distinguishes temporary throttling from exhausted quota, and `RESOURCE_EXHAUSTED` alone is intentionally ambiguous.
+
+The label `retryable` describes a possible future policy decision; it does not authorize an attempt. Phase 6B adds no retry, backoff, timeout, cancellation, concurrency, fallback-model, or replanning behavior. `runner.close()` remains in its existing `finally` path; its rejection is still propagated and is not reclassified as an ordinary research result.

@@ -12,9 +12,11 @@ import {
   selectedRecordIdsSchema,
 } from '../schemas/research-result.schema.js';
 import { toActivityResearchResult, toFlightResearchResult, toHotelResearchResult } from './research-result.js';
+import { classifyAdkErrorEvent, classifyApplicationFailure, classifyException } from './research-error-classifier.js';
+import { ResearchErrorCapturePlugin } from './research-error-capture.plugin.js';
+import type { ClassifiedError, ErrorCode } from '../schemas/classified-error.schema.js';
 import type { ActivityResearchResult, FlightResearchResult, HotelResearchResult } from '../types/research-result.js';
 
-type ErrorCode = 'INVALID_RESEARCH_INPUT' | 'TOOL_EXECUTION_FAILED' | 'MODEL_EXECUTION_FAILED' | 'INVALID_STRUCTURED_OUTPUT' | 'SOURCE_DATA_MISMATCH' | 'MISSING_AUTHORITATIVE_TOOL_RESULTS';
 type Domain = 'flight' | 'hotel' | 'activity';
 type CapturedEvent = {
   author?: string;
@@ -33,6 +35,11 @@ type CapturedEvent = {
 };
 
 export interface StructuredResearchOptions { model?: BaseLlm }
+
+export interface StructuredResearchOutcome<TResult> {
+  result: TResult;
+  classification?: ClassifiedError;
+}
 
 type DiagnosticStage = 'adk_error_event' | 'tool_response_validation' | 'structured_output_processing' | 'missing_execution_output' | 'session_setup' | 'runner_execution' | 'event_processing' | 'result_validation';
 
@@ -55,6 +62,9 @@ interface ResearchDiagnostic {
   searchCallObserved: boolean;
   toolResponseObserved: boolean;
   structuredOutputObserved: boolean;
+  category?: ClassifiedError['category'];
+  classificationCode?: ClassifiedError['code'];
+  retryability?: ClassifiedError['retryability'];
 }
 
 function safeProviderCode(value: unknown): string | undefined {
@@ -146,6 +156,19 @@ function publicError(domain: Domain, code: ErrorCode, message?: string) {
   return { status: 'error' as const, code, message: message ?? `${domain[0].toUpperCase()}${domain.slice(1)} research could not be completed.` };
 }
 
+function failedOutcome<TResult>(domain: Domain, code: ErrorCode, message?: string, classification = classifyApplicationFailure(code)): StructuredResearchOutcome<TResult> {
+  return { result: publicError(domain, code, message) as TResult, classification };
+}
+
+function classificationFields(classification: ClassifiedError): Pick<ResearchDiagnostic, 'category' | 'classificationCode' | 'retryability' | 'providerHttpStatus'> {
+  return {
+    category: classification.category,
+    classificationCode: classification.code,
+    retryability: classification.retryability,
+    ...(classification.httpStatus === undefined ? {} : { providerHttpStatus: classification.httpStatus }),
+  };
+}
+
 function getCalls(events: CapturedEvent[], name: string) {
   return events.flatMap((event) => event.content?.parts ?? [])
     .filter((part) => part.functionCall?.name === name);
@@ -194,17 +217,18 @@ async function execute<TInput, TResult>(options: {
   adapt: (response: unknown) => TResult;
   resultSchema: { parse(value: unknown): TResult };
   options?: StructuredResearchOptions;
-}): Promise<TResult> {
+}): Promise<StructuredResearchOutcome<TResult>> {
   const { domain, inputSchema } = options;
   const parsedInput = inputSchema.safeParse(options.input);
-  if (!parsedInput.success) return publicError(domain, 'INVALID_RESEARCH_INPUT') as TResult;
+  if (!parsedInput.success) return failedOutcome(domain, 'INVALID_RESEARCH_INPUT');
 
   const agent = options.factory(options.options?.model);
   const appName = `structured-${domain}-research`;
   const userId = `research-${crypto.randomUUID()}`;
   const correlationId = crypto.randomUUID();
   const sessionService = new InMemorySessionService();
-  const runner = new Runner({ appName, agent, sessionService });
+  const errorCapture = new ResearchErrorCapturePlugin();
+  const runner = new Runner({ appName, agent, sessionService, plugins: [errorCapture] });
   const events: CapturedEvent[] = [];
   const detail = descriptions[domain];
   let stage: DiagnosticStage = 'session_setup';
@@ -232,11 +256,13 @@ async function execute<TInput, TResult>(options: {
     toolResponseObserved = responses.length > 0;
     structuredOutputObserved = finalStructuredValue(events, agent.name) !== undefined;
     for (const event of events.filter((entry) => entry.errorCode || entry.errorMessage)) {
+      const eventClassification = modelEventClassification(events, errorCapture, event);
       emitDiagnostic({
         domain,
         correlationId,
         ...(typeof event.invocationId === 'string' ? { invocationId: event.invocationId } : invocationId ? { invocationId } : {}),
         stage: 'adk_error_event',
+        ...classificationFields(eventClassification),
         ...safeEventErrorFields(event),
         searchCallObserved,
         toolResponseObserved,
@@ -245,6 +271,10 @@ async function execute<TInput, TResult>(options: {
     }
     const modelFailed = events.some((event) => event.errorCode || event.errorMessage);
     if (calls.length === 0 || responses.length === 0) {
+      const modelErrorEvent = [...events].reverse().find((event) => event.errorCode || event.errorMessage);
+      const classification = modelErrorEvent
+        ? modelEventClassification(events, errorCapture, modelErrorEvent)
+        : classifyApplicationFailure('MISSING_AUTHORITATIVE_TOOL_RESULTS');
       if (!modelFailed) emitDiagnostic({
         domain,
         correlationId,
@@ -254,26 +284,39 @@ async function execute<TInput, TResult>(options: {
         toolResponseObserved,
         structuredOutputObserved,
       });
-      return publicError(
+      return failedOutcome(
         domain,
         modelFailed ? 'MODEL_EXECUTION_FAILED' : 'MISSING_AUTHORITATIVE_TOOL_RESULTS',
         modelFailed ? undefined : detail.missing,
-      ) as TResult;
+        classification,
+      );
     }
     if (calls.length !== 1 || responses.length !== 1) {
-      return publicError(
+      return failedOutcome(
         domain,
         'SOURCE_DATA_MISMATCH',
         `${domain[0].toUpperCase()}${domain.slice(1)} research returned ambiguous tool results.`,
-      ) as TResult;
+      );
     }
 
     stage = 'result_validation';
     const response = findToolPayload(responses[0], options.recordsKey);
     if (containsError(responses[0])) {
-      return publicError(domain, 'TOOL_EXECUTION_FAILED') as TResult;
+      const responseEvent = events.find((event) => (event.content?.parts ?? []).some((part) => part.functionResponse?.name === detail.tool));
+      const capturedToolFailure = errorCapture.getToolFailure(responseEvent?.invocationId, detail.tool);
+      const classification = capturedToolFailure && capturedToolFailure.category !== 'UNKNOWN'
+        ? capturedToolFailure
+        : classifyApplicationFailure('TOOL_EXECUTION_FAILED');
+      emitDiagnostic({
+        domain, correlationId,
+        ...(invocationId ? { invocationId } : {}),
+        stage: 'tool_response_validation',
+        ...classificationFields(classification),
+        searchCallObserved, toolResponseObserved, structuredOutputObserved,
+      });
+      return failedOutcome(domain, 'TOOL_EXECUTION_FAILED', undefined, classification);
     }
-    if (response === undefined) return publicError(domain, 'SOURCE_DATA_MISMATCH') as TResult;
+    if (response === undefined) return failedOutcome(domain, 'SOURCE_DATA_MISMATCH');
     let authoritative: TResult;
     try { authoritative = options.adapt(response); } catch (error) {
       emitDiagnostic({
@@ -281,17 +324,18 @@ async function execute<TInput, TResult>(options: {
         correlationId,
         ...(invocationId ? { invocationId } : {}),
         stage: 'tool_response_validation',
+        ...classificationFields(classifyApplicationFailure('SOURCE_DATA_MISMATCH')),
         ...exceptionFields(error),
         searchCallObserved,
         toolResponseObserved,
         structuredOutputObserved,
       });
-      return publicError(domain, 'SOURCE_DATA_MISMATCH') as TResult;
+      return failedOutcome(domain, 'SOURCE_DATA_MISMATCH');
     }
 
     const actualArgs = calls[0].functionCall?.args;
     if (!isDeepStrictEqual(actualArgs, parsedInput.data)) {
-      return publicError(domain, 'SOURCE_DATA_MISMATCH', `${domain[0].toUpperCase()}${domain.slice(1)} search arguments did not match the validated request.`) as TResult;
+      return failedOutcome(domain, 'SOURCE_DATA_MISMATCH', `${domain[0].toUpperCase()}${domain.slice(1)} search arguments did not match the validated request.`);
     }
 
     stage = 'structured_output_processing';
@@ -302,54 +346,93 @@ async function execute<TInput, TResult>(options: {
       const rejectedResponses = getResponses(events, 'set_model_response');
       const schemaRejected = rejectedResponses.some(containsError);
       const invalidOutput = schemaRejected || (!modelFailed && structuredValue === undefined);
+      const classification = invalidOutput
+        ? classifyApplicationFailure('INVALID_STRUCTURED_OUTPUT')
+        : (modelErrorEventFor(events)
+          ? modelEventClassification(events, errorCapture, modelErrorEventFor(events)!)
+          : classifyApplicationFailure('MODEL_EXECUTION_FAILED'));
       emitDiagnostic({
         domain,
         correlationId,
         ...(invocationId ? { invocationId } : {}),
         stage: 'structured_output_processing',
+        ...classificationFields(classification),
         searchCallObserved,
         toolResponseObserved,
         structuredOutputObserved,
       });
-      return publicError(domain, invalidOutput ? 'INVALID_STRUCTURED_OUTPUT' : 'MODEL_EXECUTION_FAILED', invalidOutput ? detail.invalid : undefined) as TResult;
+      return failedOutcome(domain, invalidOutput ? 'INVALID_STRUCTURED_OUTPUT' : 'MODEL_EXECUTION_FAILED', invalidOutput ? detail.invalid : undefined, classification);
     }
     const records = (authoritative as { results: Array<{ id: string }> }).results;
     const ids = structured.data.recordIds;
     if (new Set(ids).size !== ids.length || ids.length !== records.length || ids.some((id) => !records.some((record) => record.id === id))) {
-      return publicError(domain, 'SOURCE_DATA_MISMATCH', `${domain[0].toUpperCase()}${domain.slice(1)} response did not match the authoritative search records.`) as TResult;
+      return failedOutcome(domain, 'SOURCE_DATA_MISMATCH', `${domain[0].toUpperCase()}${domain.slice(1)} response did not match the authoritative search records.`);
     }
-    return options.resultSchema.parse(authoritative);
+    return { result: options.resultSchema.parse(authoritative) };
   } catch (error) {
     searchCallObserved ||= getCalls(events, detail.tool).length > 0;
     toolResponseObserved ||= getResponses(events, detail.tool).length > 0;
     structuredOutputObserved ||= finalStructuredValue(events, agent.name) !== undefined;
+    const classification = stage === 'runner_execution' || stage === 'session_setup'
+      ? classifyException(error)
+      : classifyApplicationFailure('INTERNAL_ERROR');
     emitDiagnostic({
       domain,
       correlationId,
       ...(invocationId ? { invocationId } : {}),
       stage,
+      ...classificationFields(classification),
       ...exceptionFields(error),
       searchCallObserved,
       toolResponseObserved,
       structuredOutputObserved,
     });
-    return publicError(domain, 'MODEL_EXECUTION_FAILED') as TResult;
+    return failedOutcome(domain, 'MODEL_EXECUTION_FAILED', undefined, classification);
   } finally {
     await runner.close();
   }
 }
 
-export function runFlightResearch(input: unknown, options?: StructuredResearchOptions): Promise<FlightResearchResult> {
+export function runFlightResearchDetailed(input: unknown, options?: StructuredResearchOptions): Promise<StructuredResearchOutcome<FlightResearchResult>> {
   return execute({ domain: 'flight', input, inputSchema: flightSearchSchema, factory: createStructuredFlightAgent,
     recordsKey: 'flights', adapt: toFlightResearchResult, resultSchema: flightResearchResultSchema, options });
 }
 
-export function runHotelResearch(input: unknown, options?: StructuredResearchOptions): Promise<HotelResearchResult> {
+export function runFlightResearch(input: unknown, options?: StructuredResearchOptions): Promise<FlightResearchResult> {
+  return runFlightResearchDetailed(input, options).then(({ result }) => result);
+}
+
+export function runHotelResearchDetailed(input: unknown, options?: StructuredResearchOptions): Promise<StructuredResearchOutcome<HotelResearchResult>> {
   return execute({ domain: 'hotel', input, inputSchema: hotelSearchSchema, factory: createStructuredHotelAgent,
     recordsKey: 'hotels', adapt: toHotelResearchResult, resultSchema: hotelResearchResultSchema, options });
 }
 
-export function runActivityResearch(input: unknown, options?: StructuredResearchOptions): Promise<ActivityResearchResult> {
+export function runHotelResearch(input: unknown, options?: StructuredResearchOptions): Promise<HotelResearchResult> {
+  return runHotelResearchDetailed(input, options).then(({ result }) => result);
+}
+
+export function runActivityResearchDetailed(input: unknown, options?: StructuredResearchOptions): Promise<StructuredResearchOutcome<ActivityResearchResult>> {
   return execute({ domain: 'activity', input, inputSchema: activitySearchSchema, factory: createStructuredActivityAgent,
     recordsKey: 'activities', adapt: toActivityResearchResult, resultSchema: activityResearchResultSchema, options });
+}
+
+export function runActivityResearch(input: unknown, options?: StructuredResearchOptions): Promise<ActivityResearchResult> {
+  return runActivityResearchDetailed(input, options).then(({ result }) => result);
+}
+
+function modelErrorEventFor(events: CapturedEvent[]): CapturedEvent | undefined {
+  return [...events].reverse().find((event) => event.errorCode || event.errorMessage);
+}
+
+function modelEventClassification(events: CapturedEvent[], capture: ResearchErrorCapturePlugin, event: CapturedEvent): ClassifiedError {
+  const invocationId = event.invocationId;
+  const sameInvocationEvents = invocationId
+    ? events.filter((candidate) => candidate.invocationId === invocationId && (candidate.errorCode || candidate.errorMessage)).length
+    : 0;
+  // With multiple terminal error events, invocation ID alone cannot associate the original exception safely.
+  if (sameInvocationEvents === 1) {
+    const captured = capture.getModelFailure(invocationId);
+    if (captured && captured.category !== 'UNKNOWN') return captured;
+  }
+  return classifyAdkErrorEvent(event);
 }

@@ -511,3 +511,19 @@ The live command is `npm run experiment:itinerary-planning`. The owner reports a
 The project owner reports ten live Phase 5H scenarios passed, including planning, standalone search, saved requirements, over-budget handling, unsupported destination, one-day trip, general question, and session isolation. The original Hotel Agent failure remains unexplained; a transient failure is a hypothesis, and rate limiting is unconfirmed. No live failure diagnostic has been captured. The current automated suite has 213 tests; those scripted tests do not constitute live Gemini evidence.
 
 Phase 5A–5H complete the workflow-orchestration learning phase. Known limits include experimental ADK `Workflow`, process-local in-memory sessions, no retries/fallback/replanning, modelled expense subtotals, no guaranteed itinerary optimality, and no persistent planning-result storage. Phase 6 — Production Reliability is next.
+
+## Phase 6B — Error classification
+
+**Error normalization** maps different low-level failures into one small safe contract. For example, an installed GenAI `ApiError` with HTTP status 503 becomes category `PROVIDER`, code `PROVIDER_HTTP_ERROR`, and retryability `retryable`; its provider message is not retained. The classifier is in `src/services/research-error-classifier.ts`, and the strict Zod contract is in `src/schemas/classified-error.schema.ts`.
+
+**Retryability** is a classification label for a future recovery policy, not a command to retry. A generic 429 is `conditional`; unknown evidence is `non_retryable`. The current phase implements no retries.
+
+**Error boundary** is where an execution's internal error is converted to a safe application result. Structured research keeps its public domain error response while returning an internal `ClassifiedError` alongside it from the detailed APIs. `src/services/structured-research.ts` owns this boundary.
+
+**ADK error callback** is a plugin hook invoked when ADK encounters a model or tool exception. The execution-scoped `ResearchErrorCapturePlugin` observes the original error in `onModelErrorCallback` and `onToolErrorCallback`, stores only the normalized classification, and returns `undefined` so ADK retains its default behavior.
+
+**Evidence precedence** determines which evidence wins when several signals describe one failure. Known application stage is used for application-created failures; an unambiguous original exception is preferred to its lossy ADK event; otherwise only validated event code is used. Arbitrary messages are never classifier evidence. The plugin is per Runner, preventing shared error state between overlapping research executions.
+
+The historical Hotel Agent error has not been diagnosed. This implementation does not establish that failure's cause, and automated tests do not exercise live Gemini behavior. A separate `runner.close()` rejection still propagates under the existing cleanup semantics.
+
+The installed GenAI client exposes optional HTTP `retryOptions`; ADK's `GoogleLlm` forwards them when set. The production model setup does not set them, so this application path does not configure the GenAI HTTP retry policy. ADK Workflow also has separate opt-in node retry configuration, which this project does not use for structured research. These SDK capabilities are distinct from Phase 6B classification and are unchanged.
