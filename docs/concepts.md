@@ -429,3 +429,23 @@ This is a **partial-success strategy** for classified research errors and a **fa
 ADK node outputs move along edges. The preparation output fans to three small input projection nodes, then each specialist research node receives only its own validated search input. The `JoinNode` receives the preparation output and all three named results, keeping requirements in per-invocation graph data instead of session state. `src/workflows/travel-research.workflow.ts`, `src/workflows/travel-research.nodes.ts`, and `src/services/research-aggregation.ts` contain this implementation.
 
 The concurrency test holds each branch behind a deferred promise, confirms all three started, releases them in a deliberately different order, and verifies aggregation waits for the last one and occurs once. This deterministic test validates ADK's local scheduler/barrier behavior. The project owner reports a live run returning successful flight, hotel, and activity results. That report does not establish Gemini's remote scheduling, latency, or token use. The opt-in manual command is `npm run experiment:parallel-research`.
+
+## Phase 5E — deterministic budget calculation
+
+A **deterministic computation** applies explicit rules to the same inputs and returns the same result. We multiply a selected one-way fare by traveller count instead of asking an LLM to do arithmetic. See `src/services/budget-calculator.ts`.
+
+**Pricing semantics** describe what a price applies to: one-way flight fare per person, hotel room per night, and activity per person. For two travellers and a 4,200 INR fare, flights cost `4,200 × 2 = 8,400 INR`.
+
+**Referential integrity** means a selected ID must exist in the corresponding current research result. An ID in the original dataset but absent from this research cannot be selected; the calculator does not search again or fall back to the dataset.
+
+**Authoritative data** here is the validated Phase 5C/5D research result. The calculator validates its contract and trusts that established source path; a schema alone cannot prove provenance for arbitrary external records.
+
+**Budget breakdown** lists flight, accommodation, and activity subtotals. **Budget feasibility** is only `totalCost <= totalBudget`; over budget is a valid result with a negative remaining amount and `isWithinBudget: false`.
+
+A **pure function** has no side effects and does not mutate inputs. Repeating `calculateTravelBudget(research, selection)` gives the same values without session state, storage, network, or LLM calls.
+
+JavaScript numbers use floating-point representation. This calculator accepts whole INR only and checks safe integers before and after multiplication and addition. Fractional amounts and unsafe overflow are rejected, not rounded. The strict selection and result contracts are in `src/schemas/itinerary-selection.schema.ts` and `src/schemas/budget-calculation.schema.ts`.
+
+**Partial research handling** means selected expenses require successful source records. If activity research failed but no activities were selected, available flight and hotel costs can still be calculated. A required unavailable flight or hotel never becomes a zero-cost item. `BudgetCalculationError` distinguishes invalid contracts, invalid selections, unavailable research, unsupported amounts, and unsafe arithmetic.
+
+For the reference example: flight `4,200 × 2 = 8,400`; hotel `1,800 × 1 room × 2 nights = 3,600`; free activity `0 × 2 = 0`; total `12,000 INR`. The two-person room rule is an application assumption, not verified capacity. Return flights, meals, local transportation, taxes/fees, insurance, and other unmodelled expenses are excluded; this is a subtotal, not a guaranteed trip cost.

@@ -213,3 +213,15 @@
 - **Critical path:** The longest dependency path that limits workflow completion time; live timings are not measured here.
 - **Concurrency limit:** `Workflow.maxConcurrency` caps graph-scheduled nodes; this workflow sets it to three.
 - **Race condition:** Incorrect behavior caused by order-dependent shared state. The workflow avoids shared result caches and tests reversed completion order.
+
+## Phase 5E terms
+
+- **Deterministic calculation:** Same validated inputs produce the same arithmetic result; the budget service makes no model call.
+- **Pricing semantics:** The unit a price represents, such as INR per person or per room per night.
+- **Referential integrity:** A selected ID must resolve to a record in the corresponding current research result.
+- **Budget breakdown:** Per-category subtotals that explain a total expense.
+- **Budget feasibility:** The comparison `totalCost <= totalBudget`; exceeding the budget is valid output, not an execution error.
+- **Safe integer:** An integer in JavaScript's exactly representable integer range, checked with `Number.isSafeInteger`.
+- **Partial research:** Some domains can fail while records from successful required domains remain usable.
+- **Modelled subtotal:** Included calculator costs; excludes return travel, meals, local transport, taxes/fees, insurance, and other omitted expenses.
+- **Authoritative research result:** The current validated records used for ID resolution. This boundary trusts Phase 5C/5D; schema validation alone does not prove external record provenance.

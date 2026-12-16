@@ -452,3 +452,43 @@ The graph sets `maxConcurrency` to three. Tests use deferred promises to hold br
 Installed ADK 2.6.0 publicly exposes Workflow graph primitives; `JoinNode` is constructed with inherited `BaseNode` configuration, for example `new JoinNode({ name: 'join' })`. It declares `requiresAllPredecessors`, passes the scheduler-provided predecessor-name/output map through unchanged, and the Workflow scheduler only triggers it after every predecessor completes. Static graph edges accept nested arrays for fan-out. `maxConcurrency` caps graph-scheduled nodes; the implementation starts ready node promises and handles the first completion before scheduling more. A thrown node failure is reported and causes pending siblings to be cleaned up before the invocation rejects. Zod input/output schemas validate node boundaries. The API is still marked experimental.
 
 Baseline validation before changes passed all **136 tests**. The final suite passes **147 tests** (11 new Phase 5D tests); `npm run typecheck` and `git diff --check` passed. The project owner reports a successful live parallel research experiment returning three direct flights, one hotel and one free activity, with the requirements preserved. This report does not establish remote parallelism, branch order, latency, token usage or comprehensive start/completion traces. Codex did not execute the live command. The opt-in command may make multiple Gemini calls and encounter rate limits.
+
+## Phase 5E — deterministic budget calculator
+
+### What and why
+
+We added a pure service that calculates a trip subtotal from selected IDs in the current validated research result. Financial arithmetic uses explicit TypeScript rules rather than asking a model to calculate prices. This makes the result repeatable and directly testable.
+
+### How it works
+
+The service validates both research and selection contracts, checks that each selected record belongs to the matching successful research branch, and calculates category subtotals. Flights cost one-way fare per person times travellers. Overnight accommodation costs room rate times `ceil(travellers / 2)` rooms times `durationDays - 1` nights. Each selected activity is charged once per traveller. One-day trips have no hotel. Zero-priced records and empty activity selection are valid.
+
+```mermaid
+flowchart TD
+  R[Current TravelResearchResult] --> V[Validate research contract]
+  S[ID-only itinerary selection] --> V2[Validate selection]
+  V --> X[Resolve IDs in matching result branches]
+  V2 --> X
+  X --> C[Apply INR integer formulas]
+  C --> O[Validate totals and budget status]
+```
+
+### Contracts and implementation files
+
+- `src/schemas/itinerary-selection.schema.ts` - strict record-ID-only selection; duplicate activity IDs and unknown properties are rejected.
+- `src/types/itinerary-selection.ts` - inferred selection type re-export.
+- `src/schemas/budget-calculation.schema.ts` - strict output fields, safe integer amounts, and arithmetic consistency checks.
+- `src/types/budget-calculation.ts` - inferred result type re-export.
+- `src/services/budget-calculator.ts` - pure ID resolution, quantities, checked arithmetic, and application-controlled error codes.
+- `src/experiments/budget-calculation.ts` and `package.json` - local demo that uses fictional data and makes no Gemini request.
+- `tests/budget-calculator.test.mjs` - deterministic tests for formulas, validation, partial outcomes, overflow, immutability, and repeatability.
+
+### Important assumptions and findings
+
+All currency values must be nonnegative safe whole rupees. Fractional values are rejected rather than rounded; unsafe multiplication and addition fail explicitly. Total trip budget is not used as a price cap. For overnight stays, two travellers per room is a simplifying application rule, not verified hotel capacity. Return flights, meals, local transport, taxes/fees, insurance, and other unmodelled expenses are excluded, so the result is a subtotal, not a guarantee of complete cost.
+
+The calculator resolves only current research results; it does not search the dataset again. It can use successful required branches even when another branch failed. A required missing record is unavailable, never zero cost. Over budget is a valid business outcome. The calculator trusts the Phase 5C/5D validated research boundary; arbitrary external record provenance is not established by schema validation alone.
+
+The service is independent of ADK, sessions, tools, graph nodes, and LLMs. No production agent or research workflow was changed, and the calculator is not yet integrated into either. `npm run experiment:budget-calculation` demonstrates the reference result locally without `.env` or API credentials.
+
+**Phase 5E validation:** baseline was 147 passing tests. The full suite passed **164 tests** (17 new calculator tests); typecheck and Git diff checks passed. `npm run experiment:budget-calculation` produced the reference output below without an API key or Gemini call.

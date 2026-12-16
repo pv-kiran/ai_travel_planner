@@ -45,7 +45,15 @@ It builds the project, reads `.env` without printing credentials, searches the f
 
 Phase 5D adds a standalone ADK graph that prepares requirements, fans out to the three structured research services, joins all branch outcomes, and returns one validated aggregate. The project owner reports a successful live `npm run experiment:parallel-research` run with complete Kochi-to-Goa flight, hotel, and activity results. This evidence does not establish remote Gemini concurrency or performance improvements. The opt-in experiment may make multiple Gemini requests and encounter rate limits. A completed result means the research branches completed, not that a trip fits its budget. See [Phase 5D experiment evidence](docs/experiments.md#user-reported-live-experiment-result).
 
-The full deterministic suite currently passes **147 tests**. Tests establish ADK graph overlap and join synchronization with scripted models and controlled branch gates; remote Gemini concurrency and performance have not been verified.
+The deterministic suite passes **164 tests**, including 17 Phase 5E calculator tests. Tests establish ADK graph overlap and join synchronization with scripted models and controlled branch gates; remote Gemini concurrency and performance have not been verified.
+
+Phase 5E adds a pure budget calculator. It resolves selected IDs only from the current validated research result, then calculates whole-rupee INR expenses using application rules. It makes no Gemini or network requests and is not yet integrated into a graph or agent. The two-person room assumption and excluded expenses mean its result is a subtotal, not a guaranteed complete trip cost.
+
+```powershell
+npm run experiment:budget-calculation
+```
+
+This local demo needs no API key. For the documented Kochi–Goa selection it calculates ₹12,000 in modelled expenses, leaving ₹13,000 from the ₹25,000 budget. See [Phase 5E notes](docs/steps.md#phase-5e-deterministic-budget-calculator) and [validation experiments](docs/experiments.md#phase-5e-deterministic-budget-calculator).
 
 ## Requirements
 

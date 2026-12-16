@@ -76,3 +76,11 @@
 3. **How is a no-results search different from failure?** No-results means the tool ran successfully and found nothing; an error means research did not complete successfully.
 4. **What does the concurrency test prove?** Deferred gates show three graph branches overlap locally and aggregation waits for the last. It does not prove Gemini executes remote requests simultaneously.
 5. **How are partial failures represented?** The aggregate retains all three outcomes and derives `partial_failure` when one or two branch statuses are errors.
+
+## Phase 5E interview questions
+
+1. **Why keep budget arithmetic out of an LLM?** Exact pricing rules are easier to validate and repeat in deterministic code.
+2. **How does the calculator prevent selecting an unresearched record?** It resolves each ID only in that domain's current successful result; it never falls back to the source dataset.
+3. **How are room quantities determined?** This MVP uses `ceil(travellers / 2)` rooms for overnight trips, an application assumption rather than verified hotel capacity.
+4. **Why use safe integers for INR?** Only whole rupees are supported; fractional or unsafe values are rejected rather than rounded.
+5. **Is an over-budget result an error?** No. It returns a negative balance and `isWithinBudget: false`; invalid selections or unsafe arithmetic are errors.

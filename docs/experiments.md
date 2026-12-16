@@ -375,3 +375,35 @@ Automated tests run the actual ADK Workflow and Runner with controlled executors
 These observations establish local scheduler overlap, JoinNode barrier behavior, output-to-domain mapping, controlled error aggregation, and per-invocation isolation under the test fixtures. They do not establish simultaneous execution by Gemini infrastructure, remote latency improvement, request counts or API compatibility under quota. Expected domain errors remain branch outcomes; an unexpected thrown node error rejects the whole workflow.
 
 **Phase 5D automated validation:** the baseline was 136 passing tests. The full suite passed **147 tests**, including 11 Phase 5D tests covering aggregation contracts and actual ADK graph/Runner execution. `npm run typecheck` and `git diff --check` passed. Live Gemini calls are not part of these tests.
+
+## Phase 5E deterministic budget calculator
+
+### Local reference demonstration
+
+Run:
+
+```powershell
+npm run experiment:budget-calculation
+```
+
+This command builds the TypeScript project and calculates using existing fictional records. It does not load `.env`, call Gemini, or make a network request.
+
+Input requirements: Kochi to Goa, total budget 25,000 INR, two travellers, three days. Selected records: FL-KOC-GOA-001 (4,200 INR per person), HT-GOA-001 (1,800 INR per room/night), and AC-GOA-001 (free per person).
+
+Expected deterministic output:
+
+```json
+{
+  "currency": "INR",
+  "quantities": { "travellers": 2, "rooms": 1, "nights": 2 },
+  "totalBudget": 25000,
+  "breakdown": { "flights": 8400, "accommodation": 3600, "activities": 0 },
+  "totalCost": 12000,
+  "remainingBudget": 13000,
+  "isWithinBudget": true
+}
+```
+
+The command is a local demonstration; no live experiment or Gemini compatibility test is involved. Automated Node tests independently exercise the calculation and edge cases. This deterministic evidence does not verify hotel inventory, real-world room capacity, or omitted trip expenses.
+
+**Phase 5E validation:** baseline was 147 passing tests. `npm test` passed **164 tests** (17 new calculator tests), and `npm run typecheck` passed. The demo command printed the expected quantities and subtotals: flight 8,400 INR, accommodation 3,600 INR, activities 0 INR, total 12,000 INR, remaining budget 13,000 INR, within budget `true`. No Gemini calls were required or made for this phase.

@@ -698,8 +698,44 @@ Tests use promise gates to prove all three branches start before any gate is rel
 
 ```mermaid
 flowchart LR
-  T[Phase 5D aggregate result] --> B[Planned Phase 5E: deterministic budget calculation]
-  B --> I[Planned later itinerary assembly]
+  T[Phase 5D aggregate result] --> B[Phase 5E deterministic budget calculation]
+  B --> I[Planned Phase 5F Itinerary Agent integration]
 ```
 
 The project owner reports that the live opt-in experiment returned three direct flights, one hotel and one free activity, with overall `success` and preserved trip requirements. This is user-reported execution evidence; it does not establish branch ordering, all branch lifecycle events, or remote Gemini parallelism. Controlled tests separately verify local asynchronous overlap. The Phase 5D workflow is standalone and is not registered with the production conversational agent. It uses the existing Phase 5B preparation nodes and Phase 5C structured research services. References: [ADK TypeScript guides](https://github.com/google/adk-js/tree/main/docs/guides), [ADK workflow graph implementation](https://github.com/google/adk-js/tree/main/core/src/workflow), and the [ADK graph workflow guide](https://google.github.io/adk-docs/graphs/). Installed package 2.6.0 source was checked for runtime claims.
+
+## Phase 5E: deterministic budget calculator
+
+The calculator is a standalone service. It validates an aggregate and an ID-only selection, resolves those IDs only in the corresponding current research results, and calculates a validated expense breakdown. It does not search again or call an agent.
+
+```mermaid
+flowchart LR
+  R[Validated TravelResearchResult] --> V[Validate research and selected IDs]
+  S[ItinerarySelection: IDs only] --> V
+  V --> L[Resolve against current successful branches]
+  L --> C[Calculate INR subtotals and quantities]
+  C --> O[Validate BudgetCalculationResult]
+```
+
+```mermaid
+flowchart TD
+  F[One outbound fare per person] --> FM[fare × travellers]
+  H[Room rate per night] --> HM[rate × rooms × nights]
+  A[Sum activity prices per person] --> AM[sum × travellers]
+  FM --> T[Total modelled expenses]
+  HM --> T
+  AM --> T
+  B[Total trip budget] --> Q[remaining = budget − total]
+  T --> Q
+  Q --> X{total ≤ budget?}
+```
+
+`src/services/budget-calculator.ts` owns the rules. Strict contracts live in `src/schemas/itinerary-selection.schema.ts` and `src/schemas/budget-calculation.schema.ts`. The calculator trusts the validated current research boundary; schema validation alone cannot prove provenance for arbitrary external records.
+
+For overnight trips, rooms are `ceil(travellers / 2)` and nights are `durationDays - 1`. Two-person room occupancy is a simplified application assumption, not actual hotel capacity or inventory. One-day trips use zero rooms/nights and require `hotelId: null`. The subtotal excludes return flights, meals, local transport, taxes/fees, insurance, and other unmodelled expenses, so it is not a guaranteed complete trip cost. This service is not yet connected to the Phase 5D graph or production agents.
+
+```mermaid
+flowchart LR
+  G[Phase 5D research result] --> B[Phase 5E deterministic calculator]
+  B --> I[Planned Phase 5F Itinerary Agent integration]
+```
