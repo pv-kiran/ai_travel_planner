@@ -46,6 +46,14 @@ Phase 5H Dev UI checks are pending. Scripted tests cannot prove live intent rout
 
 **Phase 5G validation:** `npm test` passed **205 tests** (180 baseline plus 25 new tests), `npm run typecheck` passed, and `git diff --check` passed. Tests use scripted model responses and make no Gemini requests.
 
+## Phase 5H — Structured research failure diagnostics
+
+The project owner initially reported partial outcomes for the first two live planning experiments: both returned `insufficient_research` with the hotel branch classified as `MODEL_EXECUTION_FAILED`, with and without optional hotel filters. The shared structured research service now supports opt-in terminal diagnostics, controlled by `TRAVEL_RESEARCH_DEBUG=true`; it records domain, invocation/correlation ID, stage, available exception/provider metadata, safe message category, and observed search/tool/structured-output booleans. Raw exception bodies and request/result content are never emitted. Public result schemas and error messages remain unchanged.
+
+`src/experiments/hotel-structured-output.ts` runs a single isolated hotel search using either the required-city-only scenario or a 3,000 INR nightly cap. It directly calls the existing `runHotelResearch`; it does not call the root, flight/activity searches, or itinerary planner. Compare its safe diagnostics with `npm run experiment:parallel-research` to investigate isolation versus concurrent graph behavior. These commands are opt-in live API calls; they were not executed during this implementation.
+
+`tests/structured-research-diagnostics.test.mjs` uses scripted models and a controlled Runner exception to verify disabled-by-default behavior, event/catch/output diagnostics, Hotel error classification, field omission when unavailable, sensitive-text exclusion, best-effort logging, unchanged public errors, and unchanged successful results. The project owner subsequently reported that isolated Hotel research with and without the price cap, the parallel workflow, and complete ADK Dev UI planning all passed; the original failure could not be reproduced. The exact cause remains unknown; a transient failure is a hypothesis, and rate limiting is unconfirmed. No live failure diagnostic was captured because no failure recurred. No model, schema, concurrency, or search behavior changes were needed. These four checks do not complete Phase 5H; the remaining manual checklist is pending.
+
 1. **Initialized TypeScript and ESM** — `package.json` marks the project as an ES module and defines typecheck and ADK commands. `tsconfig.json` enables strict type checking.
 2. **Added ADK dependencies** — `@google/adk` provides the agent API. `@google/adk-devtools` provides the CLI and Dev UI. Zod v4 is compatible with this ADK release and is present for future schema use, but no tool uses it yet.
 3. **Kept credentials out of code** — `.env.example` documents `GOOGLE_GENAI_API_KEY`; `.gitignore` excludes `.env`.

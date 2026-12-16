@@ -100,6 +100,10 @@ See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/ste
 
 The Travel Intake Agent now exposes `plan_trip`. After an explicit complete-planning request, it reads validated requirements from the current session, runs the existing parallel research workflow, asks the Itinerary Agent to select available record IDs, and uses the deterministic calculator. The structured result includes selected authoritative records and distinguishes success, over budget, insufficient research, incomplete requirements, and errors. Planning data is execution-specific and is not saved in session state. Deterministic automated coverage is complete; live Dev UI experiments are pending for Phase 5H.
 
+### Phase 5H research diagnostics
+
+The project owner initially reported hotel `MODEL_EXECUTION_FAILED` outcomes in two planning experiments, then reported that four later live diagnostic runs passed: isolated hotel research with and without a nightly cap, parallel research, and complete planning in ADK Dev UI. The original failure could not be reproduced, so its cause remains unknown; transient failure is a hypothesis and rate limiting is unconfirmed. No live failure diagnostics have been captured. Phase 5H remains incomplete while the other manual scenarios are pending. Opt-in, sanitized diagnostic summaries are available by setting `$env:TRAVEL_RESEARCH_DEBUG = 'true'`; details and hotel experiment commands are in [docs/experiments.md](docs/experiments.md#isolated-hotel-agent-diagnostics). No model, schema, concurrency, or search behavior changes were required.
+
 ## Official references
 
 - [ADK TypeScript quickstart](https://google.github.io/adk-docs/get-started/typescript/)

@@ -1,8 +1,8 @@
 # Experiments and observations
 
-## Phase 5H — Complete workflow Dev UI checklist (pending)
+## Phase 5H — Complete workflow Dev UI checklist (incomplete)
 
-The following are planned manual Gemini experiments. They have **not** been run for Phase 5G. Inspect Dev UI events for actual tool names, arguments, structured responses, state changes, and final answers. Record only observed evidence. Multiple tool calls do not establish remote concurrency.
+The following checklist covers planned manual Gemini experiments for Phase 5H. Inspect Dev UI events for actual tool names, arguments, structured responses, state changes, and final answers. Record only observed evidence. Multiple tool calls do not establish remote concurrency.
 
 | # | Prompt or sequence | Expected observation |
 |---|---|---|
@@ -17,7 +17,45 @@ The following are planned manual Gemini experiments. They have **not** been run 
 | 9 | “What is the difference between a direct flight and a connecting flight?” | General answer without unnecessary planning or research calls. |
 | 10 | In a new session ask: “What are my current trip requirements?” | No state from another session is assumed. |
 
-**Status: pending.** No live Phase 5G requests were made. Automated scripted tests establish local application and ADK integration only, not live Gemini behavior.
+**Status: incomplete.** The four diagnostic checks listed below were reported as passing by the project owner. Other checklist scenarios remain pending. Automated scripted tests establish local application and ADK integration only, not live Gemini behavior.
+
+### User-reported live observations: experiments 1 and 2 (partial; investigation ongoing)
+
+The project owner initially reported that the complete-planning experiment and the multi-turn planning experiment both returned a structured `insufficient_research` outcome. The confirmed hotel result fields were `domain: hotels`, `status: error`, and `code: MODEL_EXECUTION_FAILED`. The complete list of unavailable domains and the other branch outcomes were not supplied, so they are not inferred here.
+
+The stated requirements were Kochi to Goa, INR 25,000 total budget, two travellers, and three days. The hotel failure was reported with and without optional hotel preferences. In subsequent diagnostic experiments, the owner reports that the original failure could not be reproduced. The exact root cause remains unknown. A transient execution failure is only a hypothesis; rate limiting has not been confirmed. No exact traces, tool arguments, provider error details, or timings were supplied. The earlier failed runs remain partial observations, not passes.
+
+### Owner-reported diagnostic experiments (passed; Phase 5H still incomplete)
+
+The project owner reports successful live runs for all four checks:
+
+1. Isolated Hotel Agent research for Goa.
+2. Isolated Hotel Agent research for Goa with a maximum nightly price of INR 3,000.
+3. The parallel research workflow.
+4. Complete planning through ADK Dev UI.
+
+These are user-reported outcomes; Codex did not execute the live requests. The owner reports that the original hotel failure was not reproduced. The exact cause is unknown, and a transient failure remains a hypothesis rather than a finding. Rate limiting has not been confirmed. The live failure-diagnostic path has not yet been exercised because no failure was reproduced. No changes to the model, schemas, graph concurrency, or search behavior were required. Other Phase 5H checklist scenarios remain pending, so Phase 5H is not complete. No detailed traces, tool arguments, response transcripts, timings, or provider errors were supplied for these four passes.
+
+### Isolated Hotel Agent diagnostics
+
+The experiment invokes only `runHotelResearch`, not the root agent or other research domains. Choose exactly one scenario:
+
+```powershell
+npm run experiment:hotel-structured -- --scenario=goa
+npm run experiment:hotel-structured -- --scenario=goa-under-3000
+```
+
+Scenario `goa` submits `{ city: "Goa" }`. Scenario `goa-under-3000` submits `{ city: "Goa", maxPricePerNight: 3000 }`. Both require the existing `.env` key and make live Gemini requests.
+
+Diagnostics are disabled by default. To enable safe local terminal summaries for either isolated run:
+
+```powershell
+$env:TRAVEL_RESEARCH_DEBUG = 'true'
+npm run experiment:hotel-structured -- --scenario=goa
+Remove-Item Env:TRAVEL_RESEARCH_DEBUG
+```
+
+To compare with the three-branch graph, run `npm run experiment:parallel-research` with the same variable enabled, then unset it. This comparison sends multiple model requests and may encounter provider limits. Compare the hotel diagnostic fields with the isolated run; do not infer a cause from one comparison or claim remote concurrency/timing without measured evidence. Diagnostic messages are allowlisted summaries: they omit prompts, full tool data, raw exception bodies and credential-like text. Keep any manually captured local terminal output private, and do not paste raw provider responses or keys into project files.
 
 ## Verified Phase 1 baseline
 
