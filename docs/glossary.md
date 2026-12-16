@@ -118,8 +118,8 @@
 - **Execution overhead** — Extra model and runtime work from nested agent calls; no quantitative Phase 4 measurement was provided.
 - **Hallucination resistance** — Avoiding fabricated claims in a tested scenario; one passing prompt is not a general guarantee.
 - **Observability** — Inspecting available calls, results, and execution stages; the reported Phase 4 inspection had no supplied trace captures or measurements.
-- **Structured output contract** — A validated output shape between agents; planned for Phase 5, not used for specialist final responses in this phase.
-- **Graph orchestration** — A graph coordinating research tasks and dependencies; planned for Phase 5 and not implemented.
+- **Structured output contract** — A validated output shape between components; implemented for research in Phase 5C and itinerary selection in Phase 5F.
+- **Graph orchestration** — A graph coordinating research tasks and dependencies; implemented with ADK `Workflow` and `JoinNode` in Phase 5D.
 - **Reliability and performance work** — Planned Phase 6 improvements for errors, observability, and efficiency.
 - **Systematic agent evaluation** — Planned Phase 7 evaluation of routing, grounding, and overall behavior.
 
@@ -134,14 +134,14 @@
 - **Task dependency** — A later step needs an earlier step's result.
 - **Conditional edge** — A graph connection followed only for a matching route.
 - **Workflow state** — Data made available during workflow execution; Phase 5B passes node outputs and writes no session state.
-- **Fan-out / fan-in** — Starting multiple branches / synchronizing their results.
+- **Fan-out / fan-in** — Starting multiple graph branches / synchronizing and collecting their results; used by the Phase 5D research workflow.
 - **Graph** — Nodes joined by directed edges.
 - **Node** — One executable workflow operation.
 - **Edge** — A directed transition between nodes.
 - **START / terminal node** — The graph entry sentinel / a node with no outgoing edge.
-- **DAG** — Directed acyclic graph; the Phase 5B chain has no cycle.
+- **DAG** — Directed acyclic graph; both the Phase 5B chain and Phase 5D research graph have no cycles.
 - **Graph execution engine** — ADK runtime that schedules graph nodes and forwards outputs.
-- **Join node** — A node that waits for its predecessor branches; planned for later research orchestration.
+- **JoinNode** — ADK node that waits for all required predecessors and passes their named outputs to aggregation; used in Phase 5D.
 - **ADK `Workflow`** — ADK 2.6.0 graph runtime node, runnable as a `Runner` root.
 - **`node()`** — ADK helper that wraps a TypeScript function as a workflow node.
 - **`NodeContext`** — Node-scoped access to input execution, state, event emission, and child-node execution.
@@ -248,3 +248,14 @@
 - **Mandatory post-validation:** Application checks performed after model generation before its output is trusted.
 - **Research readiness:** Checking required domain outcomes before invoking a planning model.
 - **Execution isolation:** Giving each planning run fresh agent and in-memory Runner/session resources, with no saved output key.
+
+## Phase 5G–5H terms
+
+- **Workflow composition** — Reusing workflows and services in a larger path; `plan_trip` composes the research graph and itinerary planning service.
+- **Snapshot consistency** — One execution uses one validated requirements snapshot even if conversation state changes mid-run.
+- **Deterministic result enrichment** — Resolving selected IDs against the same research result and attaching its full authoritative records.
+- **Partial failure propagation** — Returning classified domain errors alongside successful branches; `no_results` remains distinct from execution failure.
+- **Opt-in diagnostics** — Safe, allowlisted local output enabled by `TRAVEL_RESEARCH_DEBUG=true`; disabled by default.
+- **Owner-reported experiment** — A live outcome reported by the project owner, distinct from automated tests or independent execution by Codex.
+- **Transient failure hypothesis** — A possible temporary execution fault; the original hotel failure was not reproduced, so this is not a confirmed cause.
+- **Phase 5 completion** — Phases 5A–5H, 213 automated tests, and ten owner-reported live passes; Phase 6 — Production Reliability is next.

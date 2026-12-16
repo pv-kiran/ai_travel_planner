@@ -43,7 +43,7 @@ Session state contains only user-managed requirements. Research, selection, budg
 
 Success and over-budget outcomes preserve the calculator result. Insufficient research preserves failed versus no-results diagnostics. Incomplete requirements return the established missing-field order. Expected failures use controlled codes; unexpected infrastructure failures are not silently made successful. No retry or replan occurs.
 
-Implementation: `src/tools/plan-trip.tool.ts`, `src/services/travel-planning.ts`, `src/schemas/travel-plan.schema.ts`, `src/agents/travel-intake.agent.ts`, and `src/instructions/travel-assistant.ts`. Scripted Runner integration tests cover composition; live Gemini routing and user-facing behavior remain pending Phase 5H.
+Implementation: `src/tools/plan-trip.tool.ts`, `src/services/travel-planning.ts`, `src/schemas/travel-plan.schema.ts`, `src/agents/travel-intake.agent.ts`, and `src/instructions/travel-assistant.ts`. Scripted Runner tests cover local composition. The project owner reports all ten Phase 5H live scenarios passed; this is user-reported behavior, not an independently executed trace audit.
 
 Version-specific SDK notes were checked against installed `@google/adk` 2.6.0 declarations/source: FunctionTool callbacks receive optional injected `Context`; `Runner` accepts a `Workflow` runnable and `runAsync` yields events; the graph exposes its aggregate result on the `aggregate_travel_research` event output. We use a new `InMemorySessionService`, unique user/session, and fresh Runner for each plan. ADK marks `Workflow` experimental. See the [ADK TypeScript guides](https://github.com/google/adk-js/blob/main/docs/guides/README.md), [FunctionTool source](https://github.com/google/adk-js/blob/main/core/src/tools/function_tool.ts), and [Runner source](https://github.com/google/adk-js/blob/main/core/src/runner/runner.ts); installed 2.6.0 remains the source of exact runtime findings.
 
@@ -535,31 +535,31 @@ flowchart TB
   A --> D
 ```
 
-The current production composition contains four agents, five FunctionTools across the root and specialists, three AgentTools on the root, and 42 fictional dataset records. The root owns user-facing requirements and delegation. Each specialist has only its domain search FunctionTool. Requirements state is process-local through the configured in-memory session service.
+The current production composition contains four agents, six FunctionTools total (three root state/planning tools and one search tool on each specialist), three AgentTools on the root, and 42 fictional dataset records. The root owns user-facing requirements and delegation. Each specialist has only its domain search FunctionTool. Requirements state is process-local through the configured in-memory session service.
 
-### Planned Phase 5 research graph (not implemented)
+### Phase 4 research graph proposal (implemented in Phase 5D)
 
 ```mermaid
 flowchart LR
-  Q[Validated research request] --> G[Planned graph workflow]
+  Q[Validated research request] --> G[ADK research graph]
   G -->|independent task| F[Flight research]
   G -->|independent task| H[Hotel research]
   G -->|independent task| A[Activity research]
-  F --> C[Planned structured result contract]
+  F --> C[Structured result contract]
   H --> C
   A --> C
-  C --> O[Planned aggregation]
+  C --> O[Deterministic aggregation]
 ```
 
-This diagram is a future design. Current AgentTool behavior does not guarantee concurrent execution. Phase 5 is planned to add graph orchestration, structured specialist outputs and controlled result aggregation; none is part of the current implementation.
+This diagram records the design proposed at the end of Phase 4. Phase 5D implemented the graph and structured branch aggregation, and Phase 5G integrated it into complete planning. Current runtime details are documented in the Phase 5D and 5G sections below. AgentTool calls alone do not guarantee concurrent execution.
 
 ### Phase 4 closure and remaining boundaries
 
 The owner reported all eight Phase 4F Dev UI scenarios as passing. This is user-reported behavioral evidence, not a trace-level audit by Codex. It does not include exact tool calls, arguments, transcripts, timings, call counts, or proof of concurrency. The deterministic suite separately verifies local ADK wiring and behavior with scripted models.
 
-Known limitations: specialist results are natural-language text rather than validated output objects, so information may be lost between response layers; AgentTool does not guarantee full context isolation and eligible child state deltas may propagate; child events are not directly emitted in the parent Runner stream; an empty result can ambiguously signal execution failure; nested calls add model work and may add latency/cost; session persistence remains in-memory; and the selected live scenarios do not cover all requests.
+Known AgentTool limitations: conversational specialist results are natural-language text rather than validated output objects, so information may be lost between response layers; AgentTool does not guarantee full context isolation and eligible child state deltas may propagate; child events are not directly emitted in the parent Runner stream; an empty result can ambiguously signal execution failure; nested calls add model work and may add latency/cost; and session persistence remains in-memory. Later Phase 5 adds a separate structured research path and local graph concurrency tests; remote Gemini concurrency remains unverified.
 
-Planned follow-up: Phase 5 addresses structured outputs, communication contracts and graph orchestration; Phase 6 addresses reliability, error handling, observability and performance; Phase 7 addresses systematic routing, grounding and agent-behavior evaluation. These improvements are not implemented here.
+Phase 5 structured contracts, graph orchestration, deterministic budgeting, itinerary planning, complete workflow integration, and failure diagnostics are implemented. Phase 6 — Production Reliability is the next phase; systematic evaluation remains a later learning objective.
 
 ## Phase 5A: orchestration concepts
 
@@ -598,7 +598,7 @@ flowchart LR
   J --> I[Planned itinerary/research response]
 ```
 
-The last diagram is planned future work after the Phase 5B output; no research nodes or join are implemented.
+The last diagram records the then-future integration design. Phase 5D subsequently implemented the three research nodes and `JoinNode`, and Phase 5G connected the graph to `plan_trip`.
 
 ### Installed ADK 2.6.0 API and execution findings
 
@@ -652,15 +652,15 @@ The application result union is stricter and richer than the model-facing schema
 
 ```mermaid
 flowchart TD
-  P[Phase 5B preparation output] --> F[Planned Phase 5D graph node: structured flight research]
-  P --> H[Planned Phase 5D graph node: structured hotel research]
-  P --> A[Planned Phase 5D graph node: structured activity research]
-  F --> J[Planned result aggregation]
+  P[Phase 5B preparation output] --> F[Phase 5D flight research node]
+  P --> H[Phase 5D hotel research node]
+  P --> A[Phase 5D activity research node]
+  F --> J[Phase 5D result aggregation]
   H --> J
   A --> J
 ```
 
-Phase 5C does not connect this path to the production root or Phase 5B graph and does not perform parallel research. The project owner reports that `npm run experiment:flight-structured` succeeded for a Kochi-to-Goa direct-flight request. This is user-reported live evidence for flight research only; no hotel or activity live experiment is reported, and no execution trace or timing was supplied. References: the official [ADK LlmAgent data handling guide](https://google.github.io/adk-docs/agents/llm-agents/#data-handling) and [google/adk-js agent implementation](https://github.com/google/adk-js/tree/main/core/src/agents). The installed 2.6.0 package declarations and runtime were used as the authority for SDK behavior in this project.
+Phase 5C introduced this path independently. Phase 5D consumes it in the graph, and Phase 5G invokes the graph from complete planning. The project owner reports live flight, hotel, and activity research in Phase 5C–5H experiments; evidence details and limits are recorded in `docs/experiments.md`. References: the official [ADK LlmAgent data handling guide](https://google.github.io/adk-docs/agents/llm-agents/#data-handling) and [google/adk-js agent implementation](https://github.com/google/adk-js/tree/main/core/src/agents). The installed 2.6.0 package declarations and runtime were used as the authority for SDK behavior in this project.
 
 ## Phase 5D: parallel research workflow
 
@@ -746,10 +746,10 @@ Tests use promise gates to prove all three branches start before any gate is rel
 ```mermaid
 flowchart LR
   T[Phase 5D aggregate result] --> B[Phase 5E deterministic budget calculation]
-  B --> I[Planned Phase 5G integration]
+  B --> I[Phase 5G plan_trip integration]
 ```
 
-The project owner reports that the live opt-in experiment returned three direct flights, one hotel and one free activity, with overall `success` and preserved trip requirements. This is user-reported execution evidence; it does not establish branch ordering, all branch lifecycle events, or remote Gemini parallelism. Controlled tests separately verify local asynchronous overlap. The Phase 5D workflow is standalone and is not registered with the production conversational agent. It uses the existing Phase 5B preparation nodes and Phase 5C structured research services. References: [ADK TypeScript guides](https://github.com/google/adk-js/tree/main/docs/guides), [ADK workflow graph implementation](https://github.com/google/adk-js/tree/main/core/src/workflow), and the [ADK graph workflow guide](https://google.github.io/adk-docs/graphs/). Installed package 2.6.0 source was checked for runtime claims.
+The project owner reports a live opt-in experiment returned three direct flights, one hotel, and one free activity with overall `success` and preserved requirements. Later, the owner reported all ten Phase 5H scenarios passed. These reports do not establish remote Gemini parallelism or unreported trace detail. Controlled tests separately verify local asynchronous overlap. The Phase 5D graph is invoked by the production complete-planning path in Phase 5G and reuses the Phase 5B preparation nodes and Phase 5C structured research services. References: [ADK TypeScript guides](https://github.com/google/adk-js/tree/main/docs/guides), [ADK workflow graph implementation](https://github.com/google/adk-js/tree/main/core/src/workflow), and the [ADK graph workflow guide](https://google.github.io/adk-docs/graphs/). Installed package 2.6.0 source was checked for runtime claims.
 
 ## Phase 5E: deterministic budget calculator
 
@@ -779,12 +779,12 @@ flowchart TD
 
 `src/services/budget-calculator.ts` owns the rules. Strict contracts live in `src/schemas/itinerary-selection.schema.ts` and `src/schemas/budget-calculation.schema.ts`. The calculator trusts the validated current research boundary; schema validation alone cannot prove provenance for arbitrary external records.
 
-For overnight trips, rooms are `ceil(travellers / 2)` and nights are `durationDays - 1`. Two-person room occupancy is a simplified application assumption, not actual hotel capacity or inventory. One-day trips use zero rooms/nights and require `hotelId: null`. The subtotal excludes return flights, meals, local transport, taxes/fees, insurance, and other unmodelled expenses, so it is not a guaranteed complete trip cost. This service is not yet connected to the Phase 5D graph or production agents.
+For overnight trips, rooms are `ceil(travellers / 2)` and nights are `durationDays - 1`. Two-person room occupancy is a simplified application assumption, not actual hotel capacity or inventory. One-day trips use zero rooms/nights and require `hotelId: null`. The subtotal excludes return flights, meals, local transport, taxes/fees, insurance, and other unmodelled expenses, so it is not a guaranteed complete trip cost. The service was introduced independently in Phase 5E and is reused by Phase 5F and the integrated Phase 5G path.
 
 ```mermaid
 flowchart LR
   G[Phase 5D research result] --> B[Phase 5E deterministic calculator]
-  B --> I[Planned Phase 5G integration]
+  B --> I[Phase 5G plan_trip integration]
 ```
 
 ## Phase 5F: standalone Itinerary Agent
@@ -830,3 +830,11 @@ flowchart TD
 ```
 
 `success` means this selected combination's modelled subtotal fits the stated budget. It does not show that the trip is completely affordable or that the choice is optimal. The application does not search alternatives, retry, or replan. This was introduced as a standalone path in Phase 5F; Phase 5G now invokes the same service through `plan_trip` without changing its selection or calculator rules.
+
+## Phase 5H: diagnostics and live closure
+
+The shared structured research executor in `src/services/structured-research.ts` emits allowlisted terminal diagnostics only when `TRAVEL_RESEARCH_DEBUG=true`. Fields describe domain, execution stage, available error metadata, correlation/invocation IDs, and whether expected tool/output events were observed. Diagnostic output is best-effort and does not change public result contracts. It does not print prompts, full arguments/results, or raw provider bodies.
+
+The owner reports all ten Phase 5H live scenarios passed. The first complete-planning and multi-turn attempts had partial Hotel Agent failures, then passed on retest. The original failure could not be reproduced; its cause remains unknown, transient failure is only a hypothesis, rate limiting is unconfirmed, and the live failure-diagnostic path has not been exercised. No model, schema, concurrency, or search behavior changes were needed. See `docs/experiments.md` for the user-reported outcome list and evidence limits.
+
+Phases 5A–5H complete the workflow-orchestration learning phase. The automated suite passes 213 tests; they are deterministic local checks, not live behavioral evidence. Known limits remain: ADK `Workflow` is experimental, no automatic retries/fallback/replanning exist, planning results are not persisted, calculator costs cover only modelled expenses, and itinerary selection is not guaranteed globally optimal. Phase 6 — Production Reliability is next.

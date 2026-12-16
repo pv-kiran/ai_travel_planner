@@ -1,8 +1,8 @@
 # Experiments and observations
 
-## Phase 5H — Complete workflow Dev UI checklist (incomplete)
+## Phase 5H — Complete workflow Dev UI checklist (owner-reported complete)
 
-The following checklist covers planned manual Gemini experiments for Phase 5H. Inspect Dev UI events for actual tool names, arguments, structured responses, state changes, and final answers. Record only observed evidence. Multiple tool calls do not establish remote concurrency.
+This checklist records the ten manual Gemini scenarios used for Phase 5H. Inspect Dev UI events for actual tool names, arguments, structured responses, state changes, and final answers. Record only observed evidence. Multiple tool calls do not establish remote concurrency.
 
 | # | Prompt or sequence | Expected observation |
 |---|---|---|
@@ -13,11 +13,11 @@ The following checklist covers planned manual Gemini experiments for Phase 5H. I
 | 5 | “Use my saved requirements to plan the trip.” | Tool reads current state and returns missing fields or executes complete planning. |
 | 6 | After explicitly setting a low budget: “Plan my trip.” | Report an actual over-budget candidate if returned; do not claim no affordable alternative or replan. |
 | 7 | “Plan a trip from Kochi to London for two travellers, three days, ₹25,000.” | Inadequate fictional research is reported without invented records. |
-| 8 | “Plan a one-day trip from Kochi to Goa for one traveller, ₹10,000.” | Planning can use a null hotel selection; this live behavior remains unverified. |
+| 8 | “Plan a one-day trip from Kochi to Goa for one traveller, ₹10,000.” | Planning can use a null hotel selection without inventing accommodation. |
 | 9 | “What is the difference between a direct flight and a connecting flight?” | General answer without unnecessary planning or research calls. |
 | 10 | In a new session ask: “What are my current trip requirements?” | No state from another session is assumed. |
 
-**Status: incomplete.** The four diagnostic checks listed below were reported as passing by the project owner. Other checklist scenarios remain pending. Automated scripted tests establish local application and ADK integration only, not live Gemini behavior.
+**Status: all ten reported passed.** The project owner reports passing the ten scenarios below. These reports are distinct from the deterministic automated tests and were not independently executed by Codex. No exact traces, arguments, response payloads, latency, token usage, or model-call counts were supplied.
 
 ### User-reported live observations: experiments 1 and 2 (partial; investigation ongoing)
 
@@ -25,16 +25,26 @@ The project owner initially reported that the complete-planning experiment and t
 
 The stated requirements were Kochi to Goa, INR 25,000 total budget, two travellers, and three days. The hotel failure was reported with and without optional hotel preferences. In subsequent diagnostic experiments, the owner reports that the original failure could not be reproduced. The exact root cause remains unknown. A transient execution failure is only a hypothesis; rate limiting has not been confirmed. No exact traces, tool arguments, provider error details, or timings were supplied. The earlier failed runs remain partial observations, not passes.
 
-### Owner-reported diagnostic experiments (passed; Phase 5H still incomplete)
+### Owner-reported live outcomes
 
-The project owner reports successful live runs for all four checks:
+The project owner reports the following final outcomes:
 
-1. Isolated Hotel Agent research for Goa.
-2. Isolated Hotel Agent research for Goa with a maximum nightly price of INR 3,000.
-3. The parallel research workflow.
-4. Complete planning through ADK Dev UI.
+| # | Scenario | Reported outcome |
+|---|---|---|
+| 1 | Complete travel planning | Passed on diagnostic retest. |
+| 2 | Multi-turn planning | Passed on retest. |
+| 3 | Standalone flight search | Passed. |
+| 4 | Requirements update | Passed. |
+| 5 | Planning with saved requirements | Passed. |
+| 6 | Over-budget handling | Passed. |
+| 7 | Unsupported destination | Passed. |
+| 8 | One-day planning | Passed. |
+| 9 | General travel question | Passed. |
+| 10 | Session isolation | Passed. |
 
-These are user-reported outcomes; Codex did not execute the live requests. The owner reports that the original hotel failure was not reproduced. The exact cause is unknown, and a transient failure remains a hypothesis rather than a finding. Rate limiting has not been confirmed. The live failure-diagnostic path has not yet been exercised because no failure was reproduced. No changes to the model, schemas, graph concurrency, or search behavior were required. Other Phase 5H checklist scenarios remain pending, so Phase 5H is not complete. No detailed traces, tool arguments, response transcripts, timings, or provider errors were supplied for these four passes.
+The owner also separately reports four diagnostic comparisons passed: isolated Goa hotel research, isolated Goa hotel research capped at INR 3,000 per night, the parallel research workflow, and complete planning through ADK Dev UI. These align with the relevant scenarios above but do not add unreported trace detail.
+
+The original Hotel Agent failure could not be reproduced. Its exact cause remains unknown. A transient execution failure is a hypothesis, not a finding; rate limiting has not been confirmed. Live failure diagnostics have not been exercised because no failure recurred. No model, schema, concurrency, or search behavior changes were required. Phase 5H is complete based on the owner's report of all ten passes. This does not establish unreported execution traces, exact tool arguments, response payloads, timing, token usage, model-call counts, or remote concurrency.
 
 ### Isolated Hotel Agent diagnostics
 
@@ -391,7 +401,7 @@ npm run experiment:flight-structured
 
 **Outcome: User-reported pass.** The reported successful command provides live evidence that this flight request completed through the structured path and returned the listed mock records. Codex did not execute the live experiment and did not inspect an execution trace. No exact model request, tool-call trace, response transcript, token count, or timing was supplied.
 
-This live result is distinct from (1) the 136 deterministic automated tests using scripted models, which cover all three domains without Gemini; and (2) installed ADK source/declaration inspection, which explains response-schema and fallback-tool behavior but cannot prove endpoint acceptance. Hotel and activity structured research have not been tested live. Their current evidence is automated testing only.
+At the time of the Phase 5C report, the live flight result was distinct from (1) the 136 deterministic automated tests using scripted models, which covered all three domains without Gemini; and (2) installed ADK source/declaration inspection, which could not prove endpoint acceptance. The project owner later reported live hotel and activity research as part of Phase 5D and Phase 5H. Those later owner-reported observations do not change the evidence available during Phase 5C.
 
 ### Error and isolation observations
 
@@ -501,6 +511,6 @@ The project owner reported this planning result:
 }
 ```
 
-This is user-reported live evidence, not an experiment independently executed by Codex. It demonstrates one successful structured selection and deterministic calculation for an overnight trip. It does not demonstrate live `null` `hotelId` handling, guaranteed optimality, complete real-world affordability, consistent behaviour across repeated executions, live failure recovery, or any exact latency, token usage, or model-call counts. No such measurements or traces were supplied. A valid selection using the example IDs produces the documented 12,000 INR modelled subtotal, but this does not cover excluded expenses or prove that other combinations were considered.
+This is user-reported live evidence, not an experiment independently executed by Codex. It demonstrates one successful structured selection and deterministic calculation for an overnight trip. That experiment did not demonstrate live `null` `hotelId` handling, guaranteed optimality, complete real-world affordability, consistent behaviour across repeated executions, live failure recovery, or exact latency, token usage, or model-call counts. The owner later reported a passed one-day planning scenario in Phase 5H but supplied no exact output for it. No detailed measurements or traces were supplied. A valid selection using the example IDs produces the documented 12,000 INR modelled subtotal, but this does not cover excluded expenses or prove that other combinations were considered.
 
-Deterministic tests verified local Runner wiring and the model-facing schema, including nullable `hotelId`; the user-reported live run adds evidence that Gemini accepted a structured request for this overnight case. It does not establish live null handling or general compatibility. No exact model traces, latency, token usage, or call counts are claimed. Full automated test suite: **180 passed** (164 existing + 16 Phase 5F); typecheck passed. Automated tests do not call Gemini.
+Deterministic tests verified local Runner wiring and the model-facing schema, including nullable `hotelId`; the user-reported live run adds evidence that Gemini accepted a structured request for this overnight case. The owner later reported one-day planning passed, though no exact output was provided to verify the selected null-hotel value. Neither observation establishes general compatibility. No exact model traces, latency, token usage, or call counts are claimed. At the end of Phase 5F, **180 tests passed** (164 existing + 16 Phase 5F); typecheck passed. Automated tests do not call Gemini.

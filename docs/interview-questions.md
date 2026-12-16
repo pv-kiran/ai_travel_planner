@@ -101,3 +101,18 @@
 3. **What happens if flights or an overnight hotel have no results?** Planning stops before the model call and returns `insufficient_research` with a `no_results` or error diagnostic.
 4. **Who decides whether the selection fits the budget?** The existing deterministic calculator computes costs; the application sets `success` or `over_budget`.
 5. **Does `success` prove optimality or complete affordability?** No. It means this candidate's modelled subtotal fits; excluded expenses and alternative combinations are not evaluated.
+
+## Phase 5G interview questions
+
+1. **Why does `plan_trip` read session state instead of taking requirements as model arguments?** It uses the latest validated requirements and avoids a competing model-generated copy.
+2. **What does snapshot consistency mean?** One planning invocation retains the requirements snapshot it validated, even if session state changes while research runs.
+3. **How are selected records enriched?** Selected IDs resolve against the same successful research branches; the application does not search datasets again.
+4. **What does the end-to-end test establish?** Scripted Runner integration across the application path, not live Gemini routing or language quality.
+
+## Phase 5H interview questions
+
+1. **What is the current diagnostic setting?** `TRAVEL_RESEARCH_DEBUG=true` enables allowlisted local diagnostic summaries; logging is disabled by default.
+2. **What happened to the original Hotel Agent failure?** It was not reproduced in subsequent owner-reported experiments. Its cause remains unknown; transient failure is a hypothesis and rate limiting is unconfirmed.
+3. **Have live failure diagnostics been validated?** No. The failure did not recur, so the diagnostic failure path has not been exercised live.
+4. **What does the ten-pass live report mean?** It records project-owner observations, separate from 213 deterministic automated tests; no unreported traces or measurements should be inferred.
+5. **Is Phase 5 complete, and what comes next?** Yes, Phases 5A–5H are complete. Phase 6 — Production Reliability is next; retries and fallbacks are not yet implemented.

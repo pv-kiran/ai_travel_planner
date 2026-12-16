@@ -22,7 +22,7 @@ Phase 4D added three independently runnable specialist agents for fictional flig
 
 Phase 4E turns the production `travel_assistant` into an intake agent. It keeps the two travel-requirements tools and delegates research through three ADK `AgentTool` wrappers. Each child is run in an ephemeral in-memory session; only the delegated request is sent as child conversation content. Non-internal parent state is copied into the child context, and eligible child state deltas can be merged back. Specialists are not given the root's conversation history or dynamic instruction snapshot automatically. No live model behavior was tested.
 
-Phase 4F records eight user-reported ADK Dev UI experiments for specialist delegation, state-aware and independent searches, clarification, grounding, unnecessary delegation, and observability. The user reported all eight as passing; no exact traces, arguments, transcripts, timing, model-call counts, or evidence of concurrent AgentTool execution were supplied. The deterministic test suite remains separate from these live observations. Phase 4 is complete; graph-based research orchestration is planned for Phase 5.
+Phase 4F records eight user-reported ADK Dev UI experiments for specialist delegation, state-aware and independent searches, clarification, grounding, unnecessary delegation, and observability. The user reported all eight as passing; no exact traces, arguments, transcripts, timing, model-call counts, or evidence of concurrent AgentTool execution were supplied. The deterministic test suite remains separate from these live observations. Phase 4 is complete; graph-based orchestration was implemented in Phase 5.
 
 Phase 5B adds a standalone deterministic ADK `Workflow`: it validates JSON-encoded complete trip requirements, prepares flight, hotel, and activity search inputs, and returns a validated structured result. It runs through ADK `Runner` with in-memory session infrastructure and uses no LLM, search service, specialist, or session-state writes. It is not registered with the production agent. The workflow requires the input message to contain JSON text for a complete requirements object.
 
@@ -33,7 +33,7 @@ npm run typecheck
 
 The workflow's deterministic Runner tests are included in `npm test`; they do not make Gemini requests.
 
-Phase 5C adds a separate structured research execution path. It runs one existing domain specialist and its search FunctionTool through ADK Runner, captures the tool response, validates the model's selected record IDs, and constructs the result from complete authoritative mock records. The current conversational AgentTool path is unchanged. The project owner reports a successful live Gemini flight experiment; hotel and activity structured research have not been tested live.
+Phase 5C adds a separate structured research execution path. It runs one existing domain specialist and its search FunctionTool through ADK Runner, captures the tool response, validates the model's selected record IDs, and constructs the result from complete authoritative mock records. The conversational AgentTool path is unchanged. The owner later reported live flight, hotel, and activity research as part of the Phase 5D and Phase 5H experiments; see the evidence limits in `docs/experiments.md`.
 
 After configuring a valid key in `.env`, the opt-in flight compatibility experiment can be run with:
 
@@ -45,7 +45,7 @@ It builds the project, reads `.env` without printing credentials, searches the f
 
 Phase 5D introduced the ADK graph that prepares requirements, fans out to three structured research services, joins outcomes, and returns a validated aggregate. Phase 5G invokes this existing graph for complete planning. The project owner reports a successful live research run with Kochi-to-Goa results; this does not establish remote Gemini concurrency or performance improvements. The experiment may make multiple Gemini requests and encounter rate limits. Research completion does not mean a trip fits its budget. See [Phase 5D experiment evidence](docs/experiments.md#user-reported-live-experiment-result).
 
-The deterministic suite passes **164 tests**, including 17 Phase 5E calculator tests. Tests establish ADK graph overlap and join synchronization with scripted models and controlled branch gates; remote Gemini concurrency and performance have not been verified.
+At the end of Phase 5D, the suite passed **147 tests**; Phase 5E brought it to **164**, Phase 5F to **180**, Phase 5G to **205**, and Phase 5H diagnostics to **213**. Graph tests establish local ADK overlap and join synchronization with controlled branch gates; remote Gemini concurrency and performance have not been verified.
 
 Phase 5E added a pure budget calculator. It resolves selected IDs only from the current validated research result, then calculates whole-rupee INR expenses using application rules. Phase 5F uses it for itinerary validation and Phase 5G exposes that path through complete planning. The two-person room assumption and excluded expenses mean its result is a subtotal, not a guaranteed complete trip cost.
 
@@ -59,7 +59,7 @@ Phase 5F introduced the Itinerary Agent path, which checks research readiness, s
 
 After configuring `.env`, the opt-in live experiment can be run with `npm run experiment:itinerary-planning`. It reuses local fictional research records and invokes only the Itinerary Agent. It may make a Gemini request; do not run it as part of the automated suite.
 
-The Phase 5F baseline was 180 tests. Phase 5G adds 25 tests, for a current expected suite of **205 tests**. Scripted tests verify local Runner wiring, graph composition, strict result handling, and state isolation; they do not establish live Gemini routing or conversational quality.
+The Phase 5F baseline was 180 tests. Phase 5G added 25 tests, and Phase 5H added eight diagnostic tests, for **213 current automated tests**. Scripted tests verify local Runner wiring, graph composition, strict result handling, state isolation, and diagnostic handling; they do not establish live Gemini routing or conversational quality.
 
 ## Requirements
 
@@ -98,11 +98,11 @@ See [concepts](docs/concepts.md), [glossary](docs/glossary.md), [steps](docs/ste
 
 ### Complete planning (Phase 5G)
 
-The Travel Intake Agent now exposes `plan_trip`. After an explicit complete-planning request, it reads validated requirements from the current session, runs the existing parallel research workflow, asks the Itinerary Agent to select available record IDs, and uses the deterministic calculator. The structured result includes selected authoritative records and distinguishes success, over budget, insufficient research, incomplete requirements, and errors. Planning data is execution-specific and is not saved in session state. Deterministic automated coverage is complete; live Dev UI experiments are pending for Phase 5H.
+The Travel Intake Agent exposes `plan_trip`. After an explicit complete-planning request, it reads validated requirements from the current session, runs the existing research workflow, asks the Itinerary Agent to select available record IDs, and uses the deterministic calculator. The structured result includes selected authoritative records and distinguishes success, over budget, insufficient research, incomplete requirements, and errors. Planning data is execution-specific and is not saved in session state. Deterministic automated coverage is complete; all ten Phase 5H live scenarios are owner-reported passes.
 
 ### Phase 5H research diagnostics
 
-The project owner initially reported hotel `MODEL_EXECUTION_FAILED` outcomes in two planning experiments, then reported that four later live diagnostic runs passed: isolated hotel research with and without a nightly cap, parallel research, and complete planning in ADK Dev UI. The original failure could not be reproduced, so its cause remains unknown; transient failure is a hypothesis and rate limiting is unconfirmed. No live failure diagnostics have been captured. Phase 5H remains incomplete while the other manual scenarios are pending. Opt-in, sanitized diagnostic summaries are available by setting `$env:TRAVEL_RESEARCH_DEBUG = 'true'`; details and hotel experiment commands are in [docs/experiments.md](docs/experiments.md#isolated-hotel-agent-diagnostics). No model, schema, concurrency, or search behavior changes were required.
+The project owner initially reported hotel `MODEL_EXECUTION_FAILED` outcomes in two planning experiments. The later diagnostic runs and remaining checklist scenarios were reported as passing, for ten owner-reported live passes overall. The original failure could not be reproduced, so its cause remains unknown; transient failure is a hypothesis and rate limiting is unconfirmed. No live failure diagnostics have been captured. Opt-in, sanitized diagnostic summaries are available by setting `$env:TRAVEL_RESEARCH_DEBUG = 'true'`; details and hotel experiment commands are in [docs/experiments.md](docs/experiments.md#isolated-hotel-agent-diagnostics). No model, schema, concurrency, or search behavior changes were required. Phase 5 is complete; Phase 6 — Production Reliability is next.
 
 ## Official references
 

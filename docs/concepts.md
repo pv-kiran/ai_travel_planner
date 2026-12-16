@@ -324,15 +324,15 @@ A **communication contract** describes task inputs and result shape. Search Func
 
 **Shared state** is data available across components; **state ownership** says which component may update it. Saved trip requirements remain handled by the production requirement tools. Specialists have no requirements tools, and Runner tests verify that their searches leave seeded requirements unchanged.
 
-**Sequential execution** waits for one operation to finish before starting a dependent one. **Parallel execution** runs independent work concurrently. Phase 4D executes specialists independently. A future graph will run flight, hotel, and activity research in parallel after inputs are known, then aggregate results; no graph exists yet.
+**Sequential execution** waits for one operation to finish before starting a dependent one. **Parallel execution** runs independent work concurrently. Phase 4D specialists were independent agents; Phase 5D later implemented the graph that researches flights, hotels, and activities after inputs are prepared, then aggregates outcomes.
 
-The finalized design uses Agent-as-Tool for conversational delegation and a graph for complete-trip parallel research. Future research execution data will be kept separate from the saved `travelRequirements` object, which remains the source for user-approved trip requirements. These integration and state-management choices are documented, not implemented in Phase 4D.
+The finalized design uses Agent-as-Tool for conversational delegation and an ADK graph for complete-trip research. Phase 5D/5G implement the graph execution data separately from saved `travelRequirements`, which remains the source for user-approved trip requirements. This preserves state ownership across conversations and workflow invocations.
 
 **Agent composition** combines instances into a larger system. Because ADK agents can have only one parent, fresh factory instances are suitable for future composition. **Least privilege** gives an agent only needed capabilities: the flight specialist has `search_flights`, not hotel, activity, or requirements tools.
 
 An **agent-level test** checks configuration and runtime execution. Here, a real ADK Runner and FunctionTool run with a scripted model, verifying events, results, and state preservation. It does not verify live Gemini tool choice, argument extraction, clarification quality, domain adherence, or grounding. Multi-agent systems can divide work and run independent tasks concurrently, but add routing, communication, context, and failure-handling complexity.
 
-Phase 4D added standalone specialists and deterministic tests. Phase 4E integrated them using AgentTool. Graph orchestration remains planned for Phase 5.
+Phase 4D added standalone specialists and deterministic tests. Phase 4E integrated them using AgentTool. Phase 5 later added structured research contracts and graph orchestration.
 
 ## Phase 4E — AgentTool delegation
 
@@ -374,19 +374,19 @@ Nested execution adds another model run and Runner/session setup to the root req
 
 Phase 4A–4C introduced specialization, communication, delegation choices, responsibility boundaries, least privilege, and the planned architecture. Phase 4D implemented fresh specialist factories, each with one domain search tool. Phase 4E composed them using AgentTool under the intake root. Phase 4F records selected live behavior observations. Current production composition is in `agent.ts` and `src/agents/travel-intake.agent.ts`; specialist factories are in `src/agents/flight.agent.ts`, `hotel.agent.ts`, and `activity.agent.ts`.
 
-Phase 5 graph orchestration and structured specialist contracts are planned, not implemented. Phase 6 reliability/performance work and Phase 7 systematic behavior evaluation are also planned. The existing AgentTool composition does not establish concurrent execution.
+Phase 5 later implemented structured specialist contracts and graph orchestration while preserving conversational AgentTools. Phase 6 — Production Reliability is the next phase. AgentTool calls themselves still do not establish concurrent execution; local graph concurrency has separate deterministic tests.
 
 ## Phase 5A — Workflow and orchestration concepts
 
-A **workflow** is a defined set of steps and their dependencies. **Orchestration** decides which step runs next and passes data between steps. A travel research workflow could validate requirements before preparing domain search inputs. In this project the deterministic preparation workflow is implemented in `src/workflows/research-preparation.workflow.ts`; specialist research orchestration is not.
+A **workflow** is a defined set of steps and dependencies. **Orchestration** schedules steps and passes data. In this project, Phase 5B prepares domain inputs and Phase 5D executes the research branches; see `src/workflows/research-preparation.workflow.ts` and `src/workflows/travel-research.workflow.ts`.
 
 **Agentic orchestration** lets a model choose actions; **deterministic orchestration** follows fixed program logic; **hybrid orchestration** combines both. Phase 4's root model chooses whether to delegate, while Phase 5B's graph always runs the same three preparation nodes in order. The graph itself makes no model calls.
 
-**Sequential execution** runs a step after its predecessor completes. **Parallel execution** runs independent tasks concurrently. **Task dependency** means a later step needs an earlier step's output: preparation needs validated requirements. Phase 5B is sequential; future flight, hotel, and activity research may be independent, but this phase does not run it.
+**Sequential execution** runs a dependent step after its predecessor. **Parallel execution** overlaps independent work. Phase 5B runs validation then preparation sequentially; Phase 5D fans out flight, hotel, and activity research after input preparation.
 
 **Conditional execution** follows a route only when a condition matches. Phase 5B has no conditional edge. **Workflow state** is data available to workflow nodes; these nodes pass outputs along the graph and do not write ADK session state.
 
-**Fan-out** starts multiple downstream branches; **fan-in** waits for branches and combines results. A **join node** is a fan-in synchronization point. Phase 5B has neither; a future complete research graph may fan out to specialists and join their results. No `JoinNode` is used here.
+**Fan-out** starts multiple branches; **fan-in** waits for them and combines results. ADK `JoinNode` is the synchronization barrier in `src/workflows/travel-research.workflow.ts`. The Phase 5B preparation graph has neither; its successor Phase 5D graph uses both.
 
 ## Phase 5B — ADK graph workflow
 
@@ -408,7 +408,7 @@ The workflow requires a JSON-encoded complete requirements object in the Runner 
 
 ## Phase 5C — Structured research contracts
 
-**Structured output** is data with a defined shape, such as `{ "recordIds": ["FL-KOC-GOA-001"] }`. **Unstructured output** is free-form text. Structure helps future graph nodes consume results without guessing how to parse prose. Phase 5C asks the model for IDs only; full records come from the search FunctionTool.
+**Structured output** is data with a defined shape, such as `{ "recordIds": ["FL-KOC-GOA-001"] }`. **Unstructured output** is free-form text. Structure lets graph nodes consume validated results without parsing prose. Phase 5C asks the model for IDs only; full records come from the search FunctionTool and flow into the Phase 5D graph.
 
 **Information loss** happens when one response layer summarizes or omits details from another. A specialist's natural-language AgentTool response can omit record fields; the structured path instead checks IDs and copies complete records from the tool response.
 
@@ -426,11 +426,11 @@ ADK exposes FunctionTool results and calls as Runner event parts. The structured
 
 When an LlmAgent has both `outputSchema` and FunctionTools, the installed ADK can use native response schema on eligible Vertex AI Gemini models. Otherwise it registers `set_model_response`, whose Zod validation stores the payload on the event. `outputKey` is optional; leaving it unset avoids storing research results in session state. The application still validates the output on either path. See `src/agents/structured-research.agent.ts` and `src/services/structured-research.ts`.
 
-**Agent schemas versus graph node schemas:** LlmAgent schemas describe agent inputs/outputs; Phase 5B's node schemas validate data as it enters or leaves graph nodes. Phase 5C returns typed `ResearchResult` objects that a later graph node can receive through normal edge data flow; integration is planned for Phase 5D.
+**Agent schemas versus graph node schemas:** LlmAgent schemas describe agent inputs/outputs; graph node schemas validate values at graph edges. Phase 5C research results flow into Phase 5D nodes using the contracts in `src/schemas/research-result.schema.ts` and `src/schemas/travel-research.schema.ts`.
 
 Each structured call creates a fresh specialist, in-memory session service, session, and Runner. It uses no output key, module result cache, requirements tools, or previous conversation history. Result state lives only in the returned execution value.
 
-Local scripted Runner tests inspect generated declarations and the tool/response event lifecycle for all three domains. The project owner separately reports a successful live Gemini flight structured-output experiment; hotel and activity structured research remain verified by automated tests only. See `docs/experiments.md` for the evidence boundary. Scripted tests do not establish live behavior for other requests or domains.
+Local scripted Runner tests inspect generated declarations and tool/response events for all three domains. The project owner reports live structured research through flight, hotel, and activity paths in later Phase 5D/5H experiments. Those reports are separate from deterministic tests and do not establish behavior for every request. See `docs/experiments.md` for evidence limits.
 
 ## Phase 5D — Parallel graph research
 
@@ -480,7 +480,7 @@ For the reference example: flight `4,200 × 2 = 8,400`; hotel `1,800 × 1 room �
 
 **Multi-objective reasoning** balances multiple goals instead of maximizing one score. The agent is instructed to consider cost, convenience, trip preferences, ratings, and activity attributes; the project does not claim optimal selection.
 
-**Structured generation** requests a response with a known shape. This agent returns `{ flightId, hotelId, activityIds }`, not prices or calculated totals. ADK 2.6.0 locally constructs a `responseSchema` for this tool-free agent. The nullable `hotelId` schema was observed in scripted request tests. The project owner reports one successful live overnight request; live null-hotel handling remains unverified.
+**Structured generation** requests a response with a known shape. This agent returns `{ flightId, hotelId, activityIds }`, not prices or calculated totals. ADK 2.6.0 locally constructs a `responseSchema` for this tool-free agent. The nullable `hotelId` schema was observed in scripted request tests. The owner reports the Phase 5H one-day planning scenario passed, but no exact output was supplied to independently verify the selected null-hotel value.
 
 **Referential validation** checks that each ID exists in the corresponding current research branch. **Semantic validation** additionally checks that the selection is usable for this trip, including a hotel for overnight trips and no hotel for a one-day trip. `calculateTravelBudget` performs authoritative record resolution and the service reports invalid selections rather than repairing them.
 
@@ -496,4 +496,18 @@ A **feasible candidate** has a calculated modelled subtotal no higher than the t
 
 **Execution isolation** gives each planning run a new agent, Runner, in-memory session, user ID, and context. No output key or planning state is persisted. Repeated and overlapping scripted Runner tests verify that one invocation's records are not placed in another's request.
 
-The live command is `npm run experiment:itinerary-planning`. The project owner reports one successful run, documented in `docs/experiments.md`. Scripted tests show local Runner integration; the single live result does not establish consistent selection quality, optimality, or real-world affordability.
+The live command is `npm run experiment:itinerary-planning`. The owner reports a successful Phase 5F run and later reports all ten Phase 5H live scenarios passed. Scripted tests show local Runner integration; these observations do not establish consistent selection quality, optimality, or real-world affordability.
+
+## Phase 5G–5H — Complete workflow and operational learning
+
+**Workflow composition** combines existing validated components rather than duplicating their business logic. `plan_trip` runs the research graph once, passes that result to the existing Itinerary Agent service and calculator, then enriches selected IDs from the same records. The implementation is in `src/services/travel-planning.ts` and `src/tools/plan-trip.tool.ts`.
+
+**State boundary and snapshot consistency** separate persistent conversational requirements from per-run research and planning data. `plan_trip` snapshots validated requirements once, so a concurrent session update affects a later run rather than mixing inputs mid-run. Neither graph outputs nor planning results are written to session state.
+
+**Partial failure propagation** preserves successful domain results while reporting failed research distinctly from `no_results`. Unexpected graph/runtime exceptions propagate as failures; there are no automatic retries, fallback models, or replanning loops. See `src/services/research-aggregation.ts`, `src/services/travel-planning.ts`, and the research/result schemas.
+
+**Opt-in structured logging** emits allowlisted JSON diagnostic records controlled by `TRAVEL_RESEARCH_DEBUG=true`. For example, a record can identify the domain and stage and show whether a search response was observed, without printing the prompt or tool payload. This is a small local observability aid, not a logging framework. `src/services/structured-research.ts` implements it; no failure occurred during retests, so live failure diagnostics revealed no root cause.
+
+The project owner reports ten live Phase 5H scenarios passed, including planning, standalone search, saved requirements, over-budget handling, unsupported destination, one-day trip, general question, and session isolation. The original Hotel Agent failure remains unexplained; a transient failure is a hypothesis, and rate limiting is unconfirmed. No live failure diagnostic has been captured. The current automated suite has 213 tests; those scripted tests do not constitute live Gemini evidence.
+
+Phase 5A–5H complete the workflow-orchestration learning phase. Known limits include experimental ADK `Workflow`, process-local in-memory sessions, no retries/fallback/replanning, modelled expense subtotals, no guaranteed itinerary optimality, and no persistent planning-result storage. Phase 6 — Production Reliability is next.

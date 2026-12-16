@@ -42,7 +42,7 @@ The root instructions route explicit complete-planning intent after successful r
 
 The end-to-end scripted test exercises the root Runner, planning tool, existing graph Runner, three structured research agents and search FunctionTools, aggregator, itinerary agent, calculator, and enrichment without live Gemini calls. Installed ADK `Workflow` is experimental. We use a fresh `Runner` for the existing workflow rather than assuming an unsupported in-context nested workflow API. Malformed instruction-provider state is shown to the root only as a safe invalid marker so the planning tool can return its authoritative validation outcome.
 
-Phase 5H Dev UI checks are pending. Scripted tests cannot prove live intent routing, clarification quality, or accurate natural-language reporting. No retries, automatic replanning, persistent planning results, or real-world cost guarantees are implemented.
+At Phase 5G implementation time, live Dev UI checks were pending. Phase 5H later records ten owner-reported passes. Scripted tests still cannot prove live intent routing, clarification quality, or accurate natural-language reporting. No retries, automatic replanning, persistent planning results, or real-world cost guarantees are implemented.
 
 **Phase 5G validation:** `npm test` passed **205 tests** (180 baseline plus 25 new tests), `npm run typecheck` passed, and `git diff --check` passed. Tests use scripted model responses and make no Gemini requests.
 
@@ -52,7 +52,9 @@ The project owner initially reported partial outcomes for the first two live pla
 
 `src/experiments/hotel-structured-output.ts` runs a single isolated hotel search using either the required-city-only scenario or a 3,000 INR nightly cap. It directly calls the existing `runHotelResearch`; it does not call the root, flight/activity searches, or itinerary planner. Compare its safe diagnostics with `npm run experiment:parallel-research` to investigate isolation versus concurrent graph behavior. These commands are opt-in live API calls; they were not executed during this implementation.
 
-`tests/structured-research-diagnostics.test.mjs` uses scripted models and a controlled Runner exception to verify disabled-by-default behavior, event/catch/output diagnostics, Hotel error classification, field omission when unavailable, sensitive-text exclusion, best-effort logging, unchanged public errors, and unchanged successful results. The project owner subsequently reported that isolated Hotel research with and without the price cap, the parallel workflow, and complete ADK Dev UI planning all passed; the original failure could not be reproduced. The exact cause remains unknown; a transient failure is a hypothesis, and rate limiting is unconfirmed. No live failure diagnostic was captured because no failure recurred. No model, schema, concurrency, or search behavior changes were needed. These four checks do not complete Phase 5H; the remaining manual checklist is pending.
+`tests/structured-research-diagnostics.test.mjs` uses scripted models and a controlled Runner exception to verify disabled-by-default behavior, event/catch/output diagnostics, Hotel error classification, field omission when unavailable, sensitive-text exclusion, best-effort logging, unchanged public errors, and unchanged successful results. The project owner reports all ten Phase 5H live scenarios passed: complete planning, multi-turn planning, standalone flight search, requirements update, planning with saved requirements, over-budget handling, unsupported destination, one-day planning, a general question, and session isolation. This is owner-reported evidence; Codex did not execute the live experiments, and no detailed traces, exact arguments, responses, latency, token usage, or call counts were supplied. The first two experiments had earlier partial failures and later passed on retest. The original Hotel Agent failure could not be reproduced, so the cause remains unknown; transient failure is a hypothesis and rate limiting is unconfirmed. Live failure diagnostics have not been exercised because no failure recurred. No model, schema, concurrency, or search behavior changes were required. Phase 5H is complete; Phase 6 — Production Reliability is next.
+
+**Phase 5H validation:** `npm test` passes **213 tests** (205 baseline plus eight diagnostic tests), `npm run typecheck` passes, and `git diff --check` passes. Tests are deterministic and make no live Gemini requests. The ten live outcomes above are separately reported by the project owner.
 
 1. **Initialized TypeScript and ESM** — `package.json` marks the project as an ES module and defines typecheck and ADK commands. `tsconfig.json` enables strict type checking.
 2. **Added ADK dependencies** — `@google/adk` provides the agent API. `@google/adk-devtools` provides the CLI and Dev UI. Zod v4 is compatible with this ADK release and is present for future schema use, but no tool uses it yet.
@@ -379,16 +381,16 @@ The scenarios covered single and multiple specialist delegation, state-aware del
 ### Documentation files
 
 - `docs/experiments.md` - the eight scenario records and the evidence boundary.
-- `docs/architecture.md` - implemented Phase 4 topology, responsibility boundaries, nested execution, and clearly marked planned Phase 5 graph.
+- `docs/architecture.md` - implemented Phase 4 topology and responsibility boundaries, nested execution, and the graph proposal later implemented in Phase 5D.
 - `docs/concepts.md` and `docs/glossary.md` - delegation accuracy, state preservation, behavioral testing, evidence limits, and future terms.
 - `docs/interview-questions.md` - review questions for delegation, evidence, concurrency, and future architecture.
 - `README.md` - Phase 4 completion and experiment summary.
 
 ### Validation and important findings
 
-The implementation references were checked against the repository. Phase 4's current production architecture remains `travel_assistant` plus three AgentTool-wrapped specialists; the root has two state-aware FunctionTools and three AgentTools. All four agents use `gemini-3.5-flash-lite`. The existing deterministic suite remains the repeatable runtime check; live outcomes are owner-reported, selected scenarios rather than comprehensive evaluation.
+The implementation references were checked against the repository. At Phase 4 closure, the production composition was `travel_assistant` plus three AgentTool-wrapped specialists; the root then had two requirements FunctionTools and three AgentTools. Phase 5G later added `plan_trip` as the third root FunctionTool. All four production agents use `gemini-3.5-flash-lite`. Live outcomes are owner-reported and selected, not comprehensive evaluation.
 
-Documented limitations include natural-language specialist outputs, possible information loss across agent layers, state propagation and incomplete context isolation, hidden child events in the parent event stream, ambiguous empty AgentTool errors, extra model work, process-local session storage, and unverified parallel execution. Planned phases: Phase 5 structured contracts and graph orchestration; Phase 6 reliability, observability and performance; Phase 7 systematic behavioral evaluation.
+Documented limitations include natural-language specialist outputs, possible information loss across agent layers, state propagation and incomplete context isolation, hidden child events in the parent event stream, ambiguous empty AgentTool errors, extra model work, and process-local session storage. Phase 5 later implemented structured contracts and graph orchestration; Phase 6 covers Production Reliability, while systematic behavioral evaluation remains a later learning objective.
 
 No production implementation, dependency, model setting, or automated test was modified for Phase 4F. `npm test` passed all 108 tests, `npm run typecheck` passed, and `git diff --check` passed; details are in `docs/experiments.md`.
 
@@ -400,13 +402,13 @@ We studied workflows as named steps with dependencies. We distinguished determin
 
 ### How it applies here
 
-Phase 5B uses deterministic sequential orchestration to prepare search inputs. Validating requirements must happen before mapping them. Flight, hotel, and activity searches may be independent later, but this workflow does not execute them.
+Phase 5B uses deterministic sequential orchestration to prepare search inputs. Validating requirements must happen before mapping them. Phase 5D later reuses these outputs to fan out into independent flight, hotel, and activity research branches.
 
 ### Relevant files and validation
 
 - `docs/concepts.md` - concise concepts and examples.
 - `docs/glossary.md` - orchestration terms.
-- `docs/architecture.md` - current preparation graph and planned research graph.
+- `docs/architecture.md` - preparation graph and the later research graph that consumes its output.
 
 Phase 5A is conceptual; it introduced no separate runtime code or test.
 
@@ -445,7 +447,7 @@ Runner events showed the three nodes in the declared order. Invalid requirements
 
 ### What and why
 
-We added complete Flight, Hotel, and Activity record schemas, strict research-result unions, adapters for the existing search tool response shapes, and a separate structured execution service for each specialist. This gives future graph steps typed results while keeping the actual mock records authoritative.
+We added complete Flight, Hotel, and Activity record schemas, strict research-result unions, adapters for the existing search tool response shapes, and a separate structured execution service for each specialist. Phase 5D reuses these services in its research graph, keeping the actual mock records authoritative.
 
 ### How it works
 
