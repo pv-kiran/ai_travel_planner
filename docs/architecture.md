@@ -860,3 +860,46 @@ flowchart LR
 Evidence precedence is conservative: known application stage determines application-created validation or output failures; for a single error event in one invocation, a captured recognized original exception is preferred; ambiguous or lossy event evidence is classified from allowlisted `errorCode`; message text is never evidence. Unknown and unsupported codes are non-retryable. Generic 429 is conditional. No structured evidence currently distinguishes temporary throttling from exhausted quota, and `RESOURCE_EXHAUSTED` alone is intentionally ambiguous.
 
 The label `retryable` describes a possible future policy decision; it does not authorize an attempt. Phase 6B adds no retry, backoff, timeout, cancellation, concurrency, fallback-model, or replanning behavior. `runner.close()` remains in its existing `finally` path; its rejection is still propagated and is not reclassified as an ordinary research result.
+
+## Phase 6C: bounded retries at the research boundary
+
+The graph's flight, hotel, and activity branch executors now call the retry-enabled research wrappers in `src/services/research-retry.ts`. Each wrapper invokes the existing detailed single-attempt operation. A retryable error may start another isolated specialist execution; success, `no_results`, conditional, non-retryable, or unclassified outcomes end the branch immediately. The join still receives exactly one final domain result from each branch. A hotel retry does not rerun successful flight or activity branches.
+
+```mermaid
+flowchart LR
+  N[One research graph branch] --> W[Domain retry wrapper]
+  W --> A[Attempt 1: fresh agent, Runner, session, plugin]
+  A -->|retryable + attempts remain| B[Backoff then jitter]
+  B --> C[Next fresh attempt]
+  A -->|success, no_results, conditional, non-retryable, unknown, or exhausted| F[Final domain result]
+  C --> F
+  F --> J[Existing JoinNode and aggregation]
+```
+
+The strict policy in `src/schemas/retry-policy.schema.ts` allows at most 10 total attempts and timer values up to 120,000 ms. The immutable default is three total attempts (two additional retries), 1,000 ms initial backoff, multiplier 2, 10,000 ms maximum base backoff, and full jitter. Exponential backoff is capped before jitter. Full jitter requests `floor(cappedBackoff × randomValue)` milliseconds for a random value in `[0, 1)`; no-jitter requests `floor(cappedBackoff)`. The calculated backoff may be fractional when the multiplier is fractional; requested sleep is always an integer. This requested delay is not total execution time: each attempt's model/tool work adds duration, and there is no overall timeout.
+
+```mermaid
+sequenceDiagram
+  participant G as Research graph branch
+  participant X as Retry executor
+  participant R as Structured research single attempt
+  participant A as Fresh ADK Runner/session/plugin
+  G->>X: validated domain input
+  loop until terminal result or attempts exhausted
+    X->>R: cloned validated input + attempt ID
+    R->>A: execute specialist and FunctionTool
+    A-->>R: public result + internal Phase 6B classification
+    R-->>X: attempt outcome
+    alt retryable and attempt remains
+      X->>X: capped exponential backoff + configured jitter
+    else terminal outcome
+      X-->>G: final public domain result
+    end
+  end
+```
+
+`run*ResearchWithRetryDetailed` returns internal attempt metadata; `run*ResearchWithRetry` returns only the unchanged public research result for the graph. The existing single-attempt APIs do not retry. Each attempt gets a cloned snapshot of the same validated search input and a distinct execution ID; counters and metadata are local to one wrapper call.
+
+Only `retryability: retryable` is eligible. Generic HTTP 429 stays conditional. No retry is attempted for missing/invalid classification, tool failures, invalid input, structured-output validation, no-results, or unexpected exceptions. A later attempt is reclassified from its own outcome; an earlier retryable failure does not make a later conditional failure retryable. Exhaustion preserves the last public result and classification. A thrown operation/sleep/random error propagates; `runner.close()` rejection remains outside the structured executor's catch and continues to propagate.
+
+Retry diagnostics are best-effort and remain gated by `TRAVEL_RESEARCH_DEBUG=true`. They associate attempts with a retry correlation ID and distinct attempt execution IDs, and include only allowlisted status, classification, timing request, and termination fields. They do not change retry decisions. ADK/GenAI HTTP retry options remain unconfigured; a research attempt may itself make multiple model requests, so attempt counts are not HTTP request counts. Graph topology and `maxConcurrency` remain unchanged.

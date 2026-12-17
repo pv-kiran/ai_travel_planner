@@ -125,3 +125,14 @@
 4. **How are conflicts resolved?** Known application stage is used for application failures; otherwise a unique captured exception takes precedence over its event. Ambiguous events use allowlisted codes only; message text is not evidence.
 5. **Why is HTTP 429 conditional?** A generic status does not distinguish temporary throttling from exhausted quota. `RESOURCE_EXHAUSTED` alone is insufficient, so it does not establish retryability.
 6. **Did this diagnose the prior hotel incident?** No. It was not reproduced; its cause remains unknown. The deterministic tests do not call Gemini.
+
+## Phase 6C interview questions
+
+1. **What does `maxAttempts: 3` mean?** Three total executions: the original plus up to two retries.
+2. **Why use capped exponential backoff with full jitter?** The wait grows between repeated failures but stays bounded; randomization reduces synchronized retries. `src/services/retry-backoff.ts` calculates integer-millisecond waits.
+3. **What failures get retried?** Only controlled error outcomes with a valid Phase 6B classification of `retryable`. Generic 429 is conditional, and `no_results` is a completed search, so neither retries.
+4. **What is the retry unit in this project?** One domain's structured research execution inside its graph branch; a hotel retry does not repeat successful flight/activity branches.
+5. **How are retry tests deterministic?** They inject sleep and random functions, use scripted models, and run actual ADK Runner instances without Gemini calls.
+6. **Is a research attempt one HTTP request?** Not necessarily; the specialist can make multiple model requests. The application does not configure GenAI HTTP retries.
+7. **Does retry exhaustion create a new public result code?** No. It preserves the final existing research result and classification. `runner.close()` rejection still propagates.
+8. **Does this solve the historic hotel failure?** No. That failure remains undiagnosed and no live retry experiment has been performed.

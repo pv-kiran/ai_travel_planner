@@ -527,3 +527,25 @@ Phase 5A–5H complete the workflow-orchestration learning phase. Known limits i
 The historical Hotel Agent error has not been diagnosed. This implementation does not establish that failure's cause, and automated tests do not exercise live Gemini behavior. A separate `runner.close()` rejection still propagates under the existing cleanup semantics.
 
 The installed GenAI client exposes optional HTTP `retryOptions`; ADK's `GoogleLlm` forwards them when set. The production model setup does not set them, so this application path does not configure the GenAI HTTP retry policy. ADK Workflow also has separate opt-in node retry configuration, which this project does not use for structured research. These SDK capabilities are distinct from Phase 6B classification and are unchanged.
+
+## Phase 6C — Bounded retry concepts
+
+**Retry mechanism** repeats a failed operation only when an explicit policy allows it. Here the operation is one flight, hotel, or activity structured research execution. `src/services/research-retry.ts` wraps the existing single-attempt service.
+
+**Retry policy** is the validated configuration for attempts and delays. The frozen default is `{ maxAttempts: 3, initialDelayMs: 1000, maxDelayMs: 10000, multiplier: 2, jitter: 'full' }`. `maxAttempts` includes the original call; this means at most two additional retries. Runtime bounds are 10 total attempts and 120,000 ms per timer field. See `src/schemas/retry-policy.schema.ts` and `src/constants/retry-policy.ts`.
+
+**Backoff** is the requested wait before a retry. **Exponential backoff** multiplies the base delay by 2 per retry (1 s, 2 s, then 4 s in the default policy). **Capped exponential backoff** stops growing at its configured maximum; `src/services/retry-backoff.ts` calculates it without running a timer.
+
+**Full jitter** randomizes the wait from zero up to the capped backoff: a 2,000 ms backoff and random value 0.5 requests 1,000 ms. The implementation floors the requested delay to whole milliseconds. **Equal jitter** and **decorrelated jitter** are common alternatives but theory only here; they are not implemented.
+
+**Thundering herd** is many clients retrying together after one shared failure. **Retry storm** is an overload made worse by repeated attempts. Jitter spreads retry timing. **Retry amplification** is the added work from repeated operations; three attempts can mean three research Runner executions, and each execution may perform more than one model request. **Retry budget** is a shared cap on retry volume; no global budget is implemented.
+
+**Retry granularity** is the smallest operation repeated. This project retries one specialist research execution inside its graph branch, rather than rerunning the whole graph. If only hotel research retries, completed flight and activity branches stay completed. `src/workflows/travel-research.nodes.ts` places wrappers at each branch boundary.
+
+**Retry exhaustion** occurs when the last allowed attempt still returns a retryable failure. It retains that final public error and classification; no new public error code is created. A later result is reclassified independently, so a retryable first failure followed by a conditional 429 stops on the second result.
+
+**Dependency injection for retry tests** supplies deterministic `sleep` and `random` functions. A test can record requested delays without waiting, or return 0.5 for stable full-jitter assertions. `src/services/retry-executor.ts` has no live-model or timer requirement when dependencies are injected.
+
+**Retry versus fallback versus replanning:** retry repeats the same operation; fallback changes dependency/model; replanning creates a new selection or plan. Phase 6C implements only bounded retries for classified retryable research failures.
+
+Max backoff is a cap on one requested wait, not total runtime. The default waits can sum to at most 3,000 ms across two retries, but model/tool calls add time and no execution deadline is set. Retry eligibility from Phase 6B is not itself authorization: this executor retries only a validated `retryable` classification on a controlled error result. It does not retry `conditional`, `non_retryable`, `no_results`, missing classifications, or thrown infrastructure/cleanup errors. No SDK-level HTTP retries are configured.

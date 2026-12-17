@@ -646,3 +646,61 @@ sequenceDiagram
 ### Validation and limits
 
 Validation uses scripted models and offline SDK error objects; no live Gemini request was made. The full suite passes **232 tests** (213 baseline plus 19 new Phase 6B tests), and typechecking and `git diff --check` pass. These tests verify local ADK callback wiring, not the historical failure's cause or live provider behavior. Structured quota evidence is not available, so the classifier cannot reliably separate temporary throttling from exhausted quota. The installed GenAI client accepts optional `retryOptions`; ADK's `GoogleLlm` forwards these only when configured, and the production agent/model configuration does not set them. Therefore no GenAI HTTP retry policy is configured by this application path. The existing `runner.close()` rejection still escapes via the existing `finally` behavior and is tested separately. Phase 6C can consume normalized classifications to build a recovery policy; this phase adds none.
+
+## Phase 6C — Bounded research retries
+
+### What we implemented
+
+We added a strict retry policy, capped exponential backoff with full or no jitter, and a generic asynchronous retry executor. Flight, hotel, and activity research wrappers use the existing Phase 6B detailed single-attempt services. The existing research graph nodes now call those wrappers, so retries stay inside the failing domain branch.
+
+### Why
+
+A transient, classified retryable failure can recover without rerunning successful sibling searches. Retry decisions remain deterministic application logic. Conditional, non-retryable, no-results, unknown-classification, and unexpected thrown failures terminate without retry.
+
+### How it works
+
+The default policy allows 3 attempts total (original plus at most 2 retries), with a 1,000 ms initial backoff, multiplier 2, 10,000 ms maximum backoff, and full jitter. A capped base backoff is multiplied by a random value in `[0, 1)` and floored to an integer millisecond delay. No-jitter mode floors the capped base delay. Backoff is the requested wait only; attempt execution time is additional. Policy bounds are at most 10 attempts and 120,000 ms per timer field.
+
+Each attempt reparses a clone of the same validated search input and runs through the existing detailed function, which creates a fresh specialist agent, Runner, in-memory session service/session, and Phase 6B capture plugin. The executor evaluates only the latest result/classification. It preserves the final existing public error on exhaustion, and propagates unexpected execution, sleep, random, and `runner.close()` failures. Retry metadata remains internal. The graph sees only the final domain result and retains its existing fan-out, JoinNode, aggregation, and partial-failure behavior.
+
+```mermaid
+flowchart TD
+  I[Validated search input snapshot] --> E[Retry executor]
+  E --> A[Fresh single-attempt structured research]
+  A --> O[Public result + Phase 6B classification]
+  O -->|success or no_results| F[Return final outcome]
+  O -->|conditional / non-retryable / unknown| F
+  O -->|retryable and attempts remain| B[Exponential cap then full jitter]
+  B --> E
+  O -->|retryable at attempt limit| X[Return final failure]
+  F --> J[Existing branch join and aggregation]
+  X --> J
+```
+
+```mermaid
+flowchart LR
+  G[Research graph] --> F[Flight retry wrapper]
+  G --> H[Hotel retry wrapper]
+  G --> A[Activity retry wrapper]
+  H -->|retry stays within hotel branch| H
+  F --> J[Existing JoinNode]
+  H --> J
+  A --> J
+```
+
+### Implementation files
+
+- `src/schemas/retry-policy.schema.ts` — strict policy with attempt/timer bounds and inferred type.
+- `src/constants/retry-policy.ts` — immutable defaults.
+- `src/types/retry-policy.ts` — execution outcomes, metadata, termination reasons, and safe retry events.
+- `src/services/retry-backoff.ts` — capped exponential formula, full/no jitter, input validation, and integer delay rounding.
+- `src/services/retry-executor.ts` — validated policy snapshot, terminal decisions, injected sleep/random, counters, and metadata.
+- `src/services/research-retry.ts` — domain wrappers, cloned input snapshots, execution IDs, and opt-in retry diagnostics.
+- `src/services/structured-research.ts` — unchanged single-attempt semantics with an internal attempt correlation ID option.
+- `src/workflows/travel-research.nodes.ts` and `src/workflows/travel-research.workflow.ts` — graph branches now use retry-enabled wrappers; graph topology and concurrency remain unchanged.
+- `tests/retry-policy.test.mjs`, `tests/retry-backoff.test.mjs`, and `tests/retry-executor.test.mjs` — deterministic contract, math, and state-machine checks.
+- `tests/research-retry.test.mjs` — actual scripted ADK Runner retries, attempt isolation, graph retry/fan-in, public outcome, and diagnostics checks.
+
+### Validation and limits
+
+The focused retry tests use injected fake sleeps and deterministic random values. Actual offline Runner tests verify fresh attempt resources and a 503 recovery; graph tests verify hotel-only retries and preserve successful siblings on exhaustion. The complete suite passes **270 tests** (232 baseline plus 38 Phase 6C tests), and typecheck and Git diff validation pass. These are local scripted observations, not live Gemini retry tests. A research attempt is not necessarily one HTTP request because the specialist may make several model calls. SDK `retryOptions` are not configured by the production path, and Phase 6C does not add SDK HTTP retries. The original Hotel Agent failure remains undiagnosed. No total deadline, concurrency adjustment, rate limiting, global retry budget, fallback, or replanning is implemented.

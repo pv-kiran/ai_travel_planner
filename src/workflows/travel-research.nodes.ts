@@ -11,8 +11,8 @@ import {
 } from '../schemas/research-result.schema.js';
 import { joinedTravelResearchSchema, travelResearchResultSchema } from '../schemas/travel-research.schema.js';
 import type { ActivityResearchResult, FlightResearchResult, HotelResearchResult } from '../types/research-result.js';
-import { runActivityResearch, runFlightResearch, runHotelResearch } from '../services/structured-research.js';
-import type { StructuredResearchOptions } from '../services/structured-research.js';
+import { runActivityResearchWithRetry, runFlightResearchWithRetry, runHotelResearchWithRetry } from '../services/research-retry.js';
+import type { ResearchRetryOptions } from '../services/research-retry.js';
 import { aggregateTravelResearch } from '../services/research-aggregation.js';
 import type { ResearchPreparationOutput } from '../schemas/research-preparation.schema.js';
 
@@ -30,11 +30,11 @@ export interface BranchObservation {
 
 type BranchObserver = (observation: BranchObservation) => void;
 
-function createExecutors(options?: StructuredResearchOptions): TravelResearchExecutors {
+function createExecutors(options?: ResearchRetryOptions): TravelResearchExecutors {
   return {
-    flight: (input) => runFlightResearch(input, options),
-    hotel: (input) => runHotelResearch(input, options),
-    activity: (input) => runActivityResearch(input, options),
+    flight: (input) => runFlightResearchWithRetry(input, options),
+    hotel: (input) => runHotelResearchWithRetry(input, options),
+    activity: (input) => runActivityResearchWithRetry(input, options),
   };
 }
 

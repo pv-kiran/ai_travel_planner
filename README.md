@@ -108,6 +108,10 @@ The project owner initially reported hotel `MODEL_EXECUTION_FAILED` outcomes in 
 
 Structured research now has an internal, strict `ClassifiedError` contract for validation, provider, network, structured-output, tool, internal, and unknown failures. It records a conservative retryability label (`retryable`, `non_retryable`, or `conditional`) for future policy use; it does not retry. A per-execution ADK plugin observes original model/tool exceptions and returns `undefined`, preserving ADK's normal error handling. Safe classification fields can be included in existing local diagnostics. Public research result shapes and error codes remain unchanged. Unknown errors default to non-retryable; a generic HTTP 429 is conditional, and `RESOURCE_EXHAUSTED` alone is ambiguous. The historical Hotel Agent cause remains unknown. See [docs/steps.md](docs/steps.md) and [docs/concepts.md](docs/concepts.md).
 
+### Phase 6C research retries
+
+The research graph now retries each flight, hotel, or activity structured execution independently when Phase 6B returns a validated `retryable` classification. Defaults are three total attempts, 1,000 ms initial backoff, multiplier 2, 10,000 ms cap, and full jitter. Conditional failures such as generic HTTP 429 are not retried. Every attempt uses a fresh specialist Runner and session. Public research outcomes remain unchanged; internal wrappers expose retry metadata for observability. The feature does not configure SDK HTTP retries, add an overall deadline, or retry `runner.close()` failures. See [docs/concepts.md](docs/concepts.md) and [docs/steps.md](docs/steps.md).
+
 ## Official references
 
 - [ADK TypeScript quickstart](https://google.github.io/adk-docs/get-started/typescript/)

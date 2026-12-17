@@ -270,3 +270,20 @@
 - **ADK error event** — A Runner event containing normalized error fields; event code is allowlisted evidence, while arbitrary error message text is not.
 - **Evidence precedence** — Rule that prefers recognized original exceptions over lossy events when unambiguous, and known application-stage evidence for locally generated failures.
 - **Conservative fallback** — Unsupported or ambiguous evidence maps to a non-retryable unknown classification; generic HTTP 429 remains conditional.
+
+## Phase 6C terms
+
+- **Retry policy** — Validated attempt and delay settings; default total attempts 3, initial backoff 1,000 ms, multiplier 2, cap 10,000 ms, full jitter.
+- **Maximum attempts** — Total operation executions including the first; 3 attempts allow at most 2 retries.
+- **Backoff** — Requested wait before the next eligible attempt; model execution time is separate.
+- **Capped exponential backoff** — A growing delay multiplied by a factor on each retry, stopped at a configured ceiling.
+- **Full jitter** — Randomized integer wait `floor(cappedBackoff × random)` for random values in `[0, 1)`.
+- **Equal jitter / decorrelated jitter** — Alternative jitter algorithms described as theory only; not implemented here.
+- **Thundering herd** — Many clients retrying at nearly the same time; jitter helps spread those attempts.
+- **Retry storm** — Retries increase load during a service problem; limits and classification guard against indiscriminate repeats.
+- **Retry amplification** — Additional work from repeated attempts; one research attempt can still contain several model requests.
+- **Retry budget** — A shared limit on aggregate retries; not implemented in Phase 6C.
+- **Retry granularity** — The unit repeated; this project repeats one structured domain research execution within its own graph branch.
+- **Retry exhaustion** — The final permitted attempt still failed retryably; the existing public failure result is preserved.
+- **Dependency injection** — Supplying fake sleep/random functions to test exact delays without real waits.
+- **Fallback / replanning** — Changing a model or creating a new plan, respectively; neither is part of this retry phase.

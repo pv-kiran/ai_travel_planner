@@ -522,3 +522,13 @@ No live Gemini request was made for Phase 6B. The historical Hotel Agent failure
 Deterministic local checks use synthetic errors and the installed offline GenAI `ApiError` type, plus scripted ADK Runner execution. They verify error normalization, callback preservation of ADK defaults, error isolation, safe diagnostics, and unchanged public research results. These checks establish local behavior only, not Gemini API or the historical incident's root cause. The test suite count is reported by the current Phase 6B validation; older phase-specific counts above are historical snapshots.
 
 With `$env:TRAVEL_RESEARCH_DEBUG = 'true'`, the existing terminal diagnostics may include safe classification category, code, retryability, and validated HTTP status. Clear it with `Remove-Item Env:TRAVEL_RESEARCH_DEBUG`. Do not share raw provider bodies, prompts, credentials, complete tool payloads, or stack traces. No error messages are used as classification evidence.
+
+## Phase 6C — Deterministic retry validation
+
+No live Gemini request was made for Phase 6C. Automated tests inject scripted ADK model responses, fake sleep, deterministic random values, and offline API errors. The integration checks cover a 503 followed by a successful new Runner attempt, attempt exhaustion, generic 429 stopping without a retry, fresh per-attempt Runner/session/plugin resources, input snapshots, safe retry diagnostics, and a graph where hotel retries while flight/activity execute once. The successful path aggregates final hotel records; exhausted hotel research retains successful sibling records and remains an existing partial-failure result.
+
+The complete local suite passes **270 tests** (232 baseline plus 38 Phase 6C tests); TypeScript typecheck and Git diff checks pass.
+
+These tests verify application and local SDK wiring, not live provider retry behavior or the historical Hotel Agent failure. A research attempt is one fresh specialist Runner execution; it is not necessarily one Gemini HTTP request because a specialist can make multiple model calls. The current GoogleLlm path has no `retryOptions` configured, and the retry executor adds no request-level retry policy. No execution time, latency improvement, remote concurrency, or live retry observation is claimed.
+
+To inspect allowlisted retry diagnostics locally, set `$env:TRAVEL_RESEARCH_DEBUG = 'true'` in PowerShell before running the existing opt-in research experiment or application. Disable it with `Remove-Item Env:TRAVEL_RESEARCH_DEBUG`. Logs include retry and per-attempt IDs plus requested delays and terminal counts; they exclude model payloads and raw failures. The historical Hotel Agent cause remains unknown, and these scripted runs do not diagnose it.

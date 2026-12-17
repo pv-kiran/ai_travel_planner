@@ -34,7 +34,11 @@ type CapturedEvent = {
   errorMessage?: string;
 };
 
-export interface StructuredResearchOptions { model?: BaseLlm }
+export interface StructuredResearchOptions {
+  model?: BaseLlm;
+  /** Internal per-attempt correlation value supplied by the retry wrapper. */
+  executionId?: string;
+}
 
 export interface StructuredResearchOutcome<TResult> {
   result: TResult;
@@ -225,7 +229,7 @@ async function execute<TInput, TResult>(options: {
   const agent = options.factory(options.options?.model);
   const appName = `structured-${domain}-research`;
   const userId = `research-${crypto.randomUUID()}`;
-  const correlationId = crypto.randomUUID();
+  const correlationId = options.options?.executionId ?? crypto.randomUUID();
   const sessionService = new InMemorySessionService();
   const errorCapture = new ResearchErrorCapturePlugin();
   const runner = new Runner({ appName, agent, sessionService, plugins: [errorCapture] });

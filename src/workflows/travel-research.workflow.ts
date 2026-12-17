@@ -6,8 +6,8 @@ import {
 } from './research-preparation.nodes.js';
 import { createTravelResearchNodes } from './travel-research.nodes.js';
 import type { BranchObservation, TravelResearchExecutors } from './travel-research.nodes.js';
-import type { StructuredResearchOptions } from '../services/structured-research.js';
-import { runActivityResearch, runFlightResearch, runHotelResearch } from '../services/structured-research.js';
+import type { ResearchRetryOptions } from '../services/research-retry.js';
+import { runActivityResearchWithRetry, runFlightResearchWithRetry, runHotelResearchWithRetry } from '../services/research-retry.js';
 
 export interface TravelResearchWorkflowOptions {
   /** Test seam for deterministic graph scheduling tests; production uses structured research services. */
@@ -21,14 +21,14 @@ export interface TravelResearchWorkflowOptions {
 
 /** A fresh static graph definition; each invocation owns its graph state in ADK. */
 export function createTravelResearchWorkflow(options: TravelResearchWorkflowOptions = {}): Workflow {
-  const researchOptions: StructuredResearchOptions | undefined = options.model
+  const researchOptions: ResearchRetryOptions | undefined = options.model
     ? { model: options.model }
     : undefined;
   const executors = options.executors ?? (researchOptions
     ? {
-        flight: (input) => runFlightResearch(input, researchOptions),
-        hotel: (input) => runHotelResearch(input, researchOptions),
-        activity: (input) => runActivityResearch(input, researchOptions),
+        flight: (input) => runFlightResearchWithRetry(input, researchOptions),
+        hotel: (input) => runHotelResearchWithRetry(input, researchOptions),
+        activity: (input) => runActivityResearchWithRetry(input, researchOptions),
       }
     : undefined);
   return buildWorkflow(createTravelResearchNodes(executors, options.onBranchEvent), options.maxConcurrency);
