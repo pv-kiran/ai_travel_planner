@@ -59,7 +59,7 @@ Phase 5F introduced the Itinerary Agent path, which checks research readiness, s
 
 After configuring `.env`, the opt-in live experiment can be run with `npm run experiment:itinerary-planning`. It reuses local fictional research records and invokes only the Itinerary Agent. It may make a Gemini request; do not run it as part of the automated suite.
 
-The Phase 5F baseline was 180 tests. Phase 5G added 25 tests, and Phase 5H added eight diagnostic tests, for **213 current automated tests**. Scripted tests verify local Runner wiring, graph composition, strict result handling, state isolation, and diagnostic handling; they do not establish live Gemini routing or conversational quality.
+The Phase 5F baseline was 180 tests. Phase 5G added 25 tests, Phase 5H added eight diagnostic tests, and Phase 6D added eighteen cancellation tests, for **288 current automated tests**. Scripted tests verify local Runner wiring, graph composition, strict result handling, state isolation, diagnostics, sibling isolation under timeout, cancellation cleanup, and cooperative cancellation; they do not establish live Gemini routing or remote cancellation behavior.
 
 ## Requirements
 
@@ -111,6 +111,10 @@ Structured research now has an internal, strict `ClassifiedError` contract for v
 ### Phase 6C research retries
 
 The research graph now retries each flight, hotel, or activity structured execution independently when Phase 6B returns a validated `retryable` classification. Defaults are three total attempts, 1,000 ms initial backoff, multiplier 2, 10,000 ms cap, and full jitter. Conditional failures such as generic HTTP 429 are not retried. Every attempt uses a fresh specialist Runner and session. Public research outcomes remain unchanged; internal wrappers expose retry metadata for observability. The feature does not configure SDK HTTP retries, add an overall deadline, or retry `runner.close()` failures. See [docs/concepts.md](docs/concepts.md) and [docs/steps.md](docs/steps.md).
+
+### Phase 6D cooperative timeouts
+
+Research branches now have a 45,000 ms deadline shared across attempts and backoff, and each attempt has a 20,000 ms timeout capped by remaining branch time. These are initial project settings, not measured production recommendations. AbortSignals flow from `plan_trip` through the nested workflow and research Runner. A timeout requests local cancellation, awaits settlement and cleanup, maps to the existing `MODEL_EXECUTION_FAILED` research result, and is not retried. Parent cancellation remains distinct. These are cooperative limits: non-cooperative local work and cleanup may run beyond the deadline. Local HTTP abort does not prove remote Gemini execution or billing stopped. No live cancellation requests were made. See [docs/concepts.md](docs/concepts.md) and [docs/steps.md](docs/steps.md).
 
 ## Official references
 

@@ -549,3 +549,57 @@ The installed GenAI client exposes optional HTTP `retryOptions`; ADK's `GoogleLl
 **Retry versus fallback versus replanning:** retry repeats the same operation; fallback changes dependency/model; replanning creates a new selection or plan. Phase 6C implements only bounded retries for classified retryable research failures.
 
 Max backoff is a cap on one requested wait, not total runtime. The default waits can sum to at most 3,000 ms across two retries, but model/tool calls add time and no execution deadline is set. Retry eligibility from Phase 6B is not itself authorization: this executor retries only a validated `retryable` classification on a controlled error result. It does not retry `conditional`, `non_retryable`, `no_results`, missing classifications, or thrown infrastructure/cleanup errors. No SDK-level HTTP retries are configured.
+## Phase 6D: timeouts, deadlines, and cooperative cancellation
+
+### Timeout and deadline
+
+A **timeout** limits one operation. A **deadline** limits the time budget for a larger operation, including its attempts, cleanup, and backoff. A branch has a 45,000 ms deadline; each research attempt has a 20,000 ms timeout, capped by remaining branch time.
+
+The deadline uses `performance.now()`, a monotonic clock: elapsed-time decisions do not depend on changes to the system clock. It is cooperative and does not forcibly terminate JavaScript.
+
+### AbortController and AbortSignal
+
+`AbortController` requests cancellation; its `AbortSignal` communicates that request to code that opts in. For example, the structured research Runner receives the per-attempt signal. A function that ignores it can keep running after cancellation was requested.
+
+### Cancellation propagation
+
+Parent cancellation moves through `plan_trip` Context, the nested workflow Runner, `NodeContext`, branch retry, and the structured research Runner. Branch-local timeout is scoped to one research domain, so a hotel timeout does not cancel flight or activity research. The itinerary Runner receives parent cancellation too; it has no separate itinerary deadline.
+
+### Cooperative settlement and zombie work
+
+**Cooperative cancellation** means an operation observes the signal and settles. **Zombie work** is an operation still running after its caller stopped waiting. `Promise.race` alone only bounds the caller's wait; it does not stop the other promise. This implementation waits for local settlement before returning a timed-out result or allowing a replacement attempt. A non-cooperative operation can therefore make total duration exceed its deadline. ADK node timeout's detached iterator cleanup is not used as the primary timeout mechanism.
+
+`Runner.close()` releases reachable toolsets; it does not cancel active work. Calling an async iterator's `return()` does not interrupt an outstanding `next()`. Standard GenAI requests receive a local HTTP AbortSignal, but that does not establish remote provider termination or billing cessation. The optional ADK Interactions adapter does not forward the signal in the installed code; this project does not use it.
+
+### Cancellation-aware backoff
+
+Backoff receives the branch signal. Parent cancellation interrupts the wait, and the executor checks the remaining budget before and after waiting. It does not start a retry if the randomized delay would consume the remaining budget. Interrupted delay is kept distinct from completed requested backoff.
+
+### Deterministic tests
+
+Timeout tests inject a monotonic clock and controllable timers. Deferred promises hold a scripted model or tool until the test releases it. This verifies both prompt cancellation requests and the limitation that non-cooperative work must settle before the application continues.
+
+```mermaid
+sequenceDiagram
+  participant B as Research branch
+  participant X as Retry executor
+  participant A as Structured attempt
+  participant R as ADK Runner
+  B->>X: validated input and 45s budget
+  X->>A: fresh controller, at most 20s
+  A->>R: runAsync(abortSignal)
+  alt attempt timeout
+    X->>R: abort local attempt
+    R-->>A: settle events or exception
+    A-->>X: existing MODEL_EXECUTION_FAILED result
+    X-->>B: terminal attempt_timeout; no retry
+  else parent cancellation
+    B->>X: parent AbortSignal
+    X->>R: propagate cancellation
+    R-->>B: await started local branches
+  end
+```
+
+**Why:** Put a bound on starting/continuing research work while retaining the existing public result contracts and sibling outcomes. **Files:** `src/services/execution-cancellation.ts`, `src/services/retry-executor.ts`, `src/services/research-retry.ts`, and `src/services/structured-research.ts`.
+
+These are cooperative bounds, not hard execution deadlines. Cleanup can extend total time. A timeout is not automatically retried. HTTP 408/504 and generic HTTP 429 retain the Phase 6B/6C conditional policy. The historical Hotel Agent failure remains undiagnosed; offline scripted tests do not prove live provider cancellation behavior.

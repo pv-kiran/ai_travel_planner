@@ -903,3 +903,23 @@ sequenceDiagram
 Only `retryability: retryable` is eligible. Generic HTTP 429 stays conditional. No retry is attempted for missing/invalid classification, tool failures, invalid input, structured-output validation, no-results, or unexpected exceptions. A later attempt is reclassified from its own outcome; an earlier retryable failure does not make a later conditional failure retryable. Exhaustion preserves the last public result and classification. A thrown operation/sleep/random error propagates; `runner.close()` rejection remains outside the structured executor's catch and continues to propagate.
 
 Retry diagnostics are best-effort and remain gated by `TRAVEL_RESEARCH_DEBUG=true`. They associate attempts with a retry correlation ID and distinct attempt execution IDs, and include only allowlisted status, classification, timing request, and termination fields. They do not change retry decisions. ADK/GenAI HTTP retry options remain unconfigured; a research attempt may itself make multiple model requests, so attempt counts are not HTTP request counts. Graph topology and `maxConcurrency` remain unchanged.
+## Phase 6D: cooperative research timeouts and cancellation
+
+Each research branch owns a monotonic 45-second deadline shared by its attempts and backoff. Each attempt gets a fresh AbortController and a 20-second timeout, shortened when less branch time remains. The signal flows from `plan_trip` through the nested Runner and workflow node into the branch retry wrapper and structured research Runner.
+
+```mermaid
+flowchart TD
+  P[plan_trip Context signal] --> R[Nested planning Runner]
+  R --> W[Research Workflow]
+  W --> N[NodeContext.abortSignal]
+  N --> B[Branch deadline and retry executor]
+  B --> A[Fresh attempt controller and timeout]
+  A --> S[Structured research Runner]
+  S --> G[Google GenAI local HTTP transport]
+```
+
+Timeouts are cooperative. A timed-out attempt is aborted, then the application waits for its local Runner and cleanup to settle before returning an existing `MODEL_EXECUTION_FAILED` research error. It is never retried. Parent cancellation is propagated as internal `PARENT_CANCELLED` control flow rather than a public research result. Branch timeouts do not abort siblings; parent cancellation does. `Runner.close()` remains cleanup, not cancellation. Arbitrary non-cooperative JavaScript may settle after the deadline; no detached replacement attempt is started.
+
+The 20-second attempt and 45-second branch settings are initial project defaults, not measured production recommendations. Local HTTP cancellation does not guarantee remote Gemini execution or billing has stopped. The standard GoogleLlm path forwards `AbortSignal`; ADK's optional Interactions path does not in the installed adapter and is not used here.
+
+**Implemented in:** `src/schemas/timeout-policy.schema.ts`, `src/constants/timeout-policy.ts`, `src/services/execution-cancellation.ts`, `src/services/retry-executor.ts`, `src/services/research-retry.ts`, `src/services/structured-research.ts`, `src/workflows/travel-research.nodes.ts`, `src/services/travel-planning.ts`, `src/services/itinerary-planning.ts`, and `src/tools/plan-trip.tool.ts`.

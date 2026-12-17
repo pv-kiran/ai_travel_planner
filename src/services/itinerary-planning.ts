@@ -7,8 +7,9 @@ import { itineraryPlanningResultSchema } from '../schemas/itinerary-planning.sch
 import type { ItineraryPlanningResult } from '../schemas/itinerary-planning.schema.js';
 import { BudgetCalculationError, calculateTravelBudget } from './budget-calculator.js';
 import { assembleItineraryContext, serializeItineraryContext } from './itinerary-context.js';
+import { ExecutionCancellationError } from './execution-cancellation.js';
 
-export interface ItineraryPlanningOptions { model?: BaseLlm }
+export interface ItineraryPlanningOptions { model?: BaseLlm; abortSignal?: AbortSignal }
 
 type PlanningEvent = {
   author?: string;
@@ -25,6 +26,7 @@ export async function planItinerary(
 ): Promise<ItineraryPlanningResult> {
   const parsedResearch = travelResearchResultSchema.safeParse(researchInput);
   if (!parsedResearch.success) return planningError('INVALID_RESEARCH_RESULT', 'Travel research data is invalid.');
+  throwIfCancelled(options.abortSignal);
   const research = parsedResearch.data;
 
   const unavailableRequiredDomains = [];
@@ -47,13 +49,19 @@ export async function planItinerary(
   let events: PlanningEvent[];
   try {
     const session = await sessionService.createSession({ appName, userId });
+    throwIfCancelled(options.abortSignal);
     events = [];
     for await (const event of runner.runAsync({
       userId,
       sessionId: session.id,
       newMessage: { role: 'user', parts: [{ text: serializeItineraryContext(context) }] },
+      ...(options.abortSignal ? { abortSignal: options.abortSignal } : {}),
     })) events.push(event);
-  } catch {
+    throwIfCancelled(options.abortSignal);
+  } catch (error) {
+    if (error instanceof ExecutionCancellationError || options.abortSignal?.aborted) {
+      throw new ExecutionCancellationError('PARENT_CANCELLED');
+    }
     return planningError('MODEL_EXECUTION_FAILED', 'Itinerary planning could not be completed.');
   } finally {
     await runner.close();
@@ -85,6 +93,10 @@ export async function planItinerary(
     selection: selection.data,
     budget,
   });
+}
+
+function throwIfCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
 }
 
 function finalStructuredValue(events: PlanningEvent[], agentName: string): unknown {

@@ -136,3 +136,13 @@
 6. **Is a research attempt one HTTP request?** Not necessarily; the specialist can make multiple model requests. The application does not configure GenAI HTTP retries.
 7. **Does retry exhaustion create a new public result code?** No. It preserves the final existing research result and classification. `runner.close()` rejection still propagates.
 8. **Does this solve the historic hotel failure?** No. That failure remains undiagnosed and no live retry experiment has been performed.
+## Phase 6D interview questions
+
+1. **What is the difference between an attempt timeout and a branch deadline?** The attempt timeout limits one structured research run (20 seconds); the branch deadline shares a 45-second monotonic budget across attempts, cleanup, and backoff.
+2. **Are these hard time limits?** No. They request cooperative cancellation. The application waits for local settlement; non-cooperative work or cleanup can extend total duration.
+3. **Why not use `Promise.race`?** It can stop waiting without cancelling the underlying operation, allowing overlapping zombie work. We pass AbortSignals and await settlement instead.
+4. **What happens to a timed-out attempt?** It maps to the existing `MODEL_EXECUTION_FAILED` research error and does not retry. Public schemas and error codes remain unchanged.
+5. **Does parent cancellation affect all active research branches?** Yes. Its signal passes through the nested planning Runner and graph nodes. A branch-local timeout affects only that branch.
+6. **Does `Runner.close()` cancel a model request?** No. It cleans up reachable toolsets; active work must receive and observe an AbortSignal.
+7. **Does aborting the GenAI HTTP request prove Gemini stopped or billing ended?** No. It is local transport cancellation only.
+8. **How are timeout tests deterministic?** Tests inject a monotonic clock and timers and use deferred scripted operations, without live requests or real timeout waits.

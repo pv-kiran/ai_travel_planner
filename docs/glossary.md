@@ -287,3 +287,14 @@
 - **Retry exhaustion** — The final permitted attempt still failed retryably; the existing public failure result is preserved.
 - **Dependency injection** — Supplying fake sleep/random functions to test exact delays without real waits.
 - **Fallback / replanning** — Changing a model or creating a new plan, respectively; neither is part of this retry phase.
+## Phase 6D terms
+
+- **Timeout** - Limit for one attempt. Example: one structured research execution gets at most 20 seconds. Implemented by `src/services/execution-cancellation.ts`.
+- **Deadline / time budget** - Monotonic end point for a branch, including attempts and backoff. The default branch budget is 45 seconds; `src/services/research-retry.ts` establishes it once.
+- **Monotonic clock** - Clock that measures elapsed time without following wall-clock corrections; production uses `performance.now()`.
+- **AbortController / AbortSignal** - A local cancellation request and its observable signal. ADK Runner accepts the signal; local transport cancellation does not prove remote work stopped.
+- **Cooperative cancellation** - An operation observes a signal and settles. Arbitrary synchronous or non-cooperative work cannot be forcibly interrupted.
+- **Zombie operation** - Work that continues after a caller stops waiting. This implementation awaits started branch operations rather than deliberately detaching them.
+- **Cancellation-aware backoff** - Retry waiting that can be interrupted by parent cancellation or a branch deadline; `src/services/retry-executor.ts`.
+- **Soft timeout** - A cancellation request that depends on cooperation; the 20s/45s settings are soft bounds and local settlement/cleanup can extend total duration.
+- **Attempt timeout outcome** - Internal terminal metadata mapped to the existing public `MODEL_EXECUTION_FAILED` research result; timed-out attempts are not retried.

@@ -16,6 +16,7 @@ import { classifyAdkErrorEvent, classifyApplicationFailure, classifyException } 
 import { ResearchErrorCapturePlugin } from './research-error-capture.plugin.js';
 import type { ClassifiedError, ErrorCode } from '../schemas/classified-error.schema.js';
 import type { ActivityResearchResult, FlightResearchResult, HotelResearchResult } from '../types/research-result.js';
+import { ExecutionCancellationError } from './execution-cancellation.js';
 
 type Domain = 'flight' | 'hotel' | 'activity';
 type CapturedEvent = {
@@ -38,6 +39,8 @@ export interface StructuredResearchOptions {
   model?: BaseLlm;
   /** Internal per-attempt correlation value supplied by the retry wrapper. */
   executionId?: string;
+  /** Cooperative cancellation for this one Runner invocation. */
+  abortSignal?: AbortSignal;
 }
 
 export interface StructuredResearchOutcome<TResult> {
@@ -225,6 +228,7 @@ async function execute<TInput, TResult>(options: {
   const { domain, inputSchema } = options;
   const parsedInput = inputSchema.safeParse(options.input);
   if (!parsedInput.success) return failedOutcome(domain, 'INVALID_RESEARCH_INPUT');
+  throwIfCancelled(options.options?.abortSignal);
 
   const agent = options.factory(options.options?.model);
   const appName = `structured-${domain}-research`;
@@ -241,17 +245,22 @@ async function execute<TInput, TResult>(options: {
   let structuredOutputObserved = false;
   let invocationId: string | undefined;
   try {
+    throwIfCancelled(options.options?.abortSignal);
     const session = await sessionService.createSession({ appName, userId });
+    throwIfCancelled(options.options?.abortSignal);
     stage = 'runner_execution';
     for await (const event of runner.runAsync({
       userId,
       sessionId: session.id,
       newMessage: { role: 'user', parts: [{ text: JSON.stringify(parsedInput.data) }] },
+      ...(options.options?.abortSignal ? { abortSignal: options.options.abortSignal } : {}),
     })) {
       const captured = event as CapturedEvent;
       events.push(captured);
       invocationId ??= typeof captured.invocationId === 'string' ? captured.invocationId : undefined;
     }
+    // ADK may end iteration normally after a synthetic abort event, or yield nothing for pre-abort.
+    throwIfCancelled(options.options?.abortSignal);
 
     stage = 'event_processing';
     const calls = getCalls(events, detail.tool);
@@ -374,6 +383,7 @@ async function execute<TInput, TResult>(options: {
     }
     return { result: options.resultSchema.parse(authoritative) };
   } catch (error) {
+    if (error instanceof ExecutionCancellationError) throw error;
     searchCallObserved ||= getCalls(events, detail.tool).length > 0;
     toolResponseObserved ||= getResponses(events, detail.tool).length > 0;
     structuredOutputObserved ||= finalStructuredValue(events, agent.name) !== undefined;
@@ -395,6 +405,13 @@ async function execute<TInput, TResult>(options: {
   } finally {
     await runner.close();
   }
+}
+
+function throwIfCancelled(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const reason = signal.reason;
+  if (reason instanceof ExecutionCancellationError) throw reason;
+  throw new ExecutionCancellationError('PARENT_CANCELLED');
 }
 
 export function runFlightResearchDetailed(input: unknown, options?: StructuredResearchOptions): Promise<StructuredResearchOutcome<FlightResearchResult>> {

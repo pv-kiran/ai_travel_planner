@@ -704,3 +704,47 @@ flowchart LR
 ### Validation and limits
 
 The focused retry tests use injected fake sleeps and deterministic random values. Actual offline Runner tests verify fresh attempt resources and a 503 recovery; graph tests verify hotel-only retries and preserve successful siblings on exhaustion. The complete suite passes **270 tests** (232 baseline plus 38 Phase 6C tests), and typecheck and Git diff validation pass. These are local scripted observations, not live Gemini retry tests. A research attempt is not necessarily one HTTP request because the specialist may make several model calls. SDK `retryOptions` are not configured by the production path, and Phase 6C does not add SDK HTTP retries. The original Hotel Agent failure remains undiagnosed. No total deadline, concurrency adjustment, rate limiting, global retry budget, fallback, or replanning is implemented.
+## Phase 6D - Cooperative research timeouts and cancellation
+
+### What we implemented
+
+Structured research branches now use a strict timeout policy: 20,000 ms per attempt and a shared 45,000 ms branch deadline. Parent cancellation flows from `plan_trip` through the nested Runner and graph nodes into each branch and its fresh structured Runner. Backoff is signal-aware. A controlled timeout retains the public research error code `MODEL_EXECUTION_FAILED`; it does not trigger another attempt.
+
+### Why
+
+Phase 6C bounded the number of research attempts but not how long a branch could wait. ADK's Runner accepts an AbortSignal, while `Runner.close()` is cleanup rather than cancellation. Cancellation therefore needs to be explicitly passed through each application boundary.
+
+### How it works
+
+Each branch establishes a monotonic deadline once. Before an attempt, the effective timeout is the smaller of 20 seconds and remaining branch time. Every attempt has a fresh controller. Cancellation is requested at timeout, then the structured Runner promise and cleanup are awaited. Parent cancellation is propagated separately and is not returned as a successful or empty research result. Local timeouts terminate without retry. Started branch promises are tracked execution-locally so an outer workflow iterator stopping early does not make the application deliberately abandon child work.
+
+```mermaid
+flowchart TD
+  P[plan_trip Context] --> T[Travel Planning Service]
+  T --> W[Nested research Runner]
+  W --> N[Graph NodeContext signal]
+  N --> D[Branch deadline, 45s]
+  D --> X[Retry executor]
+  X --> A[Attempt timeout, max 20s]
+  A --> R[Structured research Runner]
+  R --> S[Await local settlement and cleanup]
+  S --> O[Existing domain result; no timeout retry]
+```
+
+The cancellation reason is application-owned: `ATTEMPT_TIMEOUT`, `BRANCH_DEADLINE_EXCEEDED`, or `PARENT_CANCELLED`. Parent cancellation already observable at scope creation takes precedence; after creation the first accepted terminal cause wins. If remaining branch time constrains the attempt, it is treated as branch deadline expiry. Reasons stay in internal retry metadata and safe diagnostics.
+
+### Relevant files
+
+- `src/schemas/timeout-policy.schema.ts` and `src/constants/timeout-policy.ts` - strict policy and defaults.
+- `src/services/execution-cancellation.ts` - monotonic deadline, timers, signal scopes and safe reasons.
+- `src/services/retry-executor.ts` - cancellation checks and interruptible backoff, while retaining Phase 6C retry classification decisions.
+- `src/services/research-retry.ts` - fresh attempt scopes and controlled timeout mapping.
+- `src/services/structured-research.ts` - passes `abortSignal` to `Runner.runAsync` and detects abort before treating missing events as failure.
+- `src/workflows/travel-research.nodes.ts` / `src/workflows/travel-research.workflow.ts` - forwards node signals to branch executors.
+- `src/services/travel-planning.ts` / `src/tools/plan-trip.tool.ts` - parent signal forwarding and started-branch settlement tracking.
+- `src/services/itinerary-planning.ts` - forwards parent cancellation to its Runner; no itinerary-specific deadline.
+- `tests/research-timeouts.test.mjs` - injected clocks/timers, Runner signal, graph sibling isolation, timeout cleanup rejection, active itinerary cancellation, cancellation precedence, and non-cooperative settlement tests.
+
+### Validation and limits
+
+The timeout tests use fake monotonic time and scripted offline models. The expanded suite has 288 passing tests (270 before Phase 6D and 18 timeout/cancellation tests). It directly verifies local timeout isolation through the research graph, cleanup exception propagation, active itinerary cancellation and awaited non-cooperative settlement, first-reason handling at branch and attempt scopes, and application-owned timer/listener cleanup. Listener checks do not claim complete cleanup of SDK-internal listeners. These tests verify local signal delivery and settlement only; they do not verify live Gemini cancellation. A signal cannot forcibly interrupt arbitrary JavaScript. Branch deadlines are cooperative, cleanup can extend total duration, and aborting the local HTTP transport does not guarantee remote computation or billing cessation. `Runner.close()` and iterator `return()` are not cancellation. The ADK Interactions adapter limitation remains, but this project uses the standard GoogleLlm path. The historical Hotel Agent issue remains undiagnosed.

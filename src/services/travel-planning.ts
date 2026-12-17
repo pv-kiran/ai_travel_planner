@@ -11,14 +11,16 @@ import type { ItineraryPlanningResult } from '../schemas/itinerary-planning.sche
 import { enrichTravelPlan, travelPlanResultSchema } from '../schemas/travel-plan.schema.js';
 import type { TravelPlanResult } from '../schemas/travel-plan.schema.js';
 import { planItinerary } from './itinerary-planning.js';
+import { ExecutionCancellationError } from './execution-cancellation.js';
 
 export interface TravelPlanningOptions {
   /** Test seam; the default executes the existing production research graph unchanged. */
   workflowFactory?: (options?: TravelResearchWorkflowOptions) => Workflow;
   workflowOptions?: TravelResearchWorkflowOptions;
   /** Test seam; production delegates to the existing Phase 5F planning service. */
-  itineraryPlanner?: (research: unknown, options?: { model?: BaseLlm }) => Promise<ItineraryPlanningResult>;
+  itineraryPlanner?: (research: unknown, options?: { model?: BaseLlm; abortSignal?: AbortSignal }) => Promise<ItineraryPlanningResult>;
   itineraryModel?: BaseLlm;
+  parentSignal?: AbortSignal;
 }
 
 interface WorkflowEvent {
@@ -36,10 +38,21 @@ export async function planCompleteTravel(
   const parsedRequirements = travelRequirementsSchema.safeParse(requirementsInput);
   if (!parsedRequirements.success) return error('INVALID_REQUIREMENTS', 'Complete travel requirements are invalid.');
   const requirements: TravelRequirements = parsedRequirements.data;
+  throwIfCancelled(options.parentSignal);
+
+  const activeBranches = new Set<Promise<void>>();
+  const trackBranch = (execution: Promise<unknown>) => {
+    const settled = execution.then(() => undefined, () => undefined);
+    activeBranches.add(settled);
+    void settled.then(() => activeBranches.delete(settled));
+  };
 
   let workflow: Workflow;
   try {
-    workflow = (options.workflowFactory ?? createTravelResearchWorkflow)(options.workflowOptions);
+    workflow = (options.workflowFactory ?? createTravelResearchWorkflow)({
+      ...options.workflowOptions,
+      trackBranchExecution: trackBranch,
+    });
   } catch {
     return error('RESEARCH_EXECUTION_FAILED', 'Travel research could not be started.');
   }
@@ -51,20 +64,29 @@ export async function planCompleteTravel(
   let workflowFailed = false;
   try {
     const session = await sessionService.createSession({ appName, userId });
+    throwIfCancelled(options.parentSignal);
     for await (const event of runner.runAsync({
       userId,
       sessionId: session.id,
       newMessage: { role: 'user', parts: [{ text: JSON.stringify(requirements) }] },
+      ...(options.parentSignal ? { abortSignal: options.parentSignal } : {}),
     })) {
       const workflowEvent = event as WorkflowEvent;
       if (workflowEvent.errorCode || workflowEvent.errorMessage) workflowFailed = true;
       if (workflowEvent.author === 'aggregate_travel_research') researchOutput = workflowEvent.output;
     }
-  } catch {
+  } catch (caught) {
+    if (caught instanceof ExecutionCancellationError || options.parentSignal?.aborted) {
+      throw new ExecutionCancellationError('PARENT_CANCELLED');
+    }
     workflowFailed = true;
   } finally {
+    // ADK may stop consuming a node iterator before its cooperative child operation settles.
+    while (activeBranches.size > 0) await Promise.all([...activeBranches]);
     await runner.close();
   }
+
+  throwIfCancelled(options.parentSignal);
 
   if (workflowFailed || researchOutput === undefined) {
     return error('RESEARCH_EXECUTION_FAILED', 'Travel research could not be completed.');
@@ -74,10 +96,17 @@ export async function planCompleteTravel(
     return error('INVALID_RESEARCH_RESULT', 'Travel research returned an invalid or mismatched result.');
   }
 
+  throwIfCancelled(options.parentSignal);
   const itinerary = await (options.itineraryPlanner ?? planItinerary)(parsedResearch.data, {
     model: options.itineraryModel,
+    abortSignal: options.parentSignal,
   });
+  throwIfCancelled(options.parentSignal);
   return enrichTravelPlan(requirements, parsedResearch.data, itinerary);
+}
+
+function throwIfCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
 }
 
 function error(code: 'INVALID_REQUIREMENTS' | 'RESEARCH_EXECUTION_FAILED' | 'INVALID_RESEARCH_RESULT', message: string): TravelPlanResult {

@@ -7,6 +7,7 @@ import type { TravelPlanResult } from '../schemas/travel-plan.schema.js';
 import { getTravelRequirementsSummary } from '../services/travel-requirements.js';
 import { planCompleteTravel } from '../services/travel-planning.js';
 import type { TravelPlanningOptions } from '../services/travel-planning.js';
+import { ExecutionCancellationError } from '../services/execution-cancellation.js';
 
 const emptyParametersSchema = z.object({}).strict();
 
@@ -42,7 +43,8 @@ async function executePlan(context: Context | undefined, options: TravelPlanning
   const complete = travelRequirementsSchema.safeParse(summary.requirements);
   if (!complete.success) return error('INVALID_SESSION_STATE', 'Saved travel requirements are invalid. Please update them before planning.');
   // Zod parsing creates the isolated snapshot; this tool never writes to session state.
-  return planCompleteTravel(complete.data, options);
+  if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
+  return planCompleteTravel(complete.data, { ...options, parentSignal: context.abortSignal });
 }
 
 function incomplete(requirements: unknown): TravelPlanResult {

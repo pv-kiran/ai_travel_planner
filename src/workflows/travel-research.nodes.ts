@@ -15,11 +15,12 @@ import { runActivityResearchWithRetry, runFlightResearchWithRetry, runHotelResea
 import type { ResearchRetryOptions } from '../services/research-retry.js';
 import { aggregateTravelResearch } from '../services/research-aggregation.js';
 import type { ResearchPreparationOutput } from '../schemas/research-preparation.schema.js';
+import { ExecutionCancellationError } from '../services/execution-cancellation.js';
 
 export interface TravelResearchExecutors {
-  flight(input: ResearchPreparationOutput['flightInput']): Promise<FlightResearchResult>;
-  hotel(input: ResearchPreparationOutput['hotelInput']): Promise<HotelResearchResult>;
-  activity(input: ResearchPreparationOutput['activityInput']): Promise<ActivityResearchResult>;
+  flight(input: ResearchPreparationOutput['flightInput'], parentSignal?: AbortSignal): Promise<FlightResearchResult>;
+  hotel(input: ResearchPreparationOutput['hotelInput'], parentSignal?: AbortSignal): Promise<HotelResearchResult>;
+  activity(input: ResearchPreparationOutput['activityInput'], parentSignal?: AbortSignal): Promise<ActivityResearchResult>;
 }
 
 export interface BranchObservation {
@@ -29,16 +30,17 @@ export interface BranchObservation {
 }
 
 type BranchObserver = (observation: BranchObservation) => void;
+export type BranchExecutionTracker = (execution: Promise<unknown>) => void;
 
 function createExecutors(options?: ResearchRetryOptions): TravelResearchExecutors {
   return {
-    flight: (input) => runFlightResearchWithRetry(input, options),
-    hotel: (input) => runHotelResearchWithRetry(input, options),
-    activity: (input) => runActivityResearchWithRetry(input, options),
+    flight: (input, parentSignal) => runFlightResearchWithRetry(input, { ...options, parentSignal }),
+    hotel: (input, parentSignal) => runHotelResearchWithRetry(input, { ...options, parentSignal }),
+    activity: (input, parentSignal) => runActivityResearchWithRetry(input, { ...options, parentSignal }),
   };
 }
 
-export function createTravelResearchNodes(executors = createExecutors(), observeBranch?: BranchObserver): {
+export function createTravelResearchNodes(executors = createExecutors(), observeBranch?: BranchObserver, trackBranch?: BranchExecutionTracker): {
   flightInputNode: ReturnType<typeof node>;
   hotelInputNode: ReturnType<typeof node>;
   activityInputNode: ReturnType<typeof node>;
@@ -63,9 +65,13 @@ export function createTravelResearchNodes(executors = createExecutors(), observe
     outputSchema: activitySearchSchema,
   });
   const flightNode = node(async (context: NodeContext, input: ResearchPreparationOutput['flightInput']) => {
+    if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
     observeBranch?.({ domain: 'flight', phase: 'started', invocationId: context.invocationId });
     try {
-      const result = await executors.flight(input);
+      const execution = executors.flight(input, context.abortSignal);
+      trackBranch?.(execution);
+      const result = await execution;
+      if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
       observeBranch?.({ domain: 'flight', phase: 'completed', invocationId: context.invocationId });
       return result;
     } catch (error) {
@@ -78,9 +84,13 @@ export function createTravelResearchNodes(executors = createExecutors(), observe
     outputSchema: flightResearchResultSchema,
   });
   const hotelNode = node(async (context: NodeContext, input: ResearchPreparationOutput['hotelInput']) => {
+    if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
     observeBranch?.({ domain: 'hotel', phase: 'started', invocationId: context.invocationId });
     try {
-      const result = await executors.hotel(input);
+      const execution = executors.hotel(input, context.abortSignal);
+      trackBranch?.(execution);
+      const result = await execution;
+      if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
       observeBranch?.({ domain: 'hotel', phase: 'completed', invocationId: context.invocationId });
       return result;
     } catch (error) {
@@ -93,9 +103,13 @@ export function createTravelResearchNodes(executors = createExecutors(), observe
     outputSchema: hotelResearchResultSchema,
   });
   const activityNode = node(async (context: NodeContext, input: ResearchPreparationOutput['activityInput']) => {
+    if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
     observeBranch?.({ domain: 'activity', phase: 'started', invocationId: context.invocationId });
     try {
-      const result = await executors.activity(input);
+      const execution = executors.activity(input, context.abortSignal);
+      trackBranch?.(execution);
+      const result = await execution;
+      if (context.abortSignal?.aborted) throw new ExecutionCancellationError('PARENT_CANCELLED');
       observeBranch?.({ domain: 'activity', phase: 'completed', invocationId: context.invocationId });
       return result;
     } catch (error) {
